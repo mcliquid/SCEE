@@ -1,4 +1,4 @@
-{"converter":"@osm-traffic-signs/converter@0.8.1","catalogueSha256":"f86efbb9f91ddeeba6f169490f8c1563507413f2b24a0f0201669234afd7d4ea","count":11566,"rows":2226,"mainWithModifierProduct":9980}
+{"converter":"@osm-traffic-signs/converter@0.9.0","catalogueSha256":"faee84aec4ac37de744384a10e68b6f727fd9ca1164ca69c6ed7ee28842b08e5","count":11566,"rows":2226,"mainWithModifierProduct":9980}
 {"c":"single","i":"DE:237","p":[["237","traffic_sign",1]],"o":"DE:237","n":0}
 {"c":"single","i":"DE:238","p":[["238","traffic_sign",1]],"o":"DE:238","n":1}
 {"c":"single","i":"DE:239","p":[["239","traffic_sign",1]],"o":"DE:239","n":2}

@@ -1,6 +1,6 @@
 {
   "country": "FR",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "signs": [
     {
       "osmValuePart": "A1a",
@@ -4890,11 +4890,12 @@
           "uniqueTags": [
             {
               "key": "recommended_speed",
-              "value": "50"
+              "valueTemplate": "$"
             }
           ]
         }
       ],
+      "signValue": 50,
       "valuePrompt": {
         "prompt": "Valeur",
         "defaultValue": "50",
@@ -4938,6 +4939,7 @@
           ]
         }
       ],
+      "signValue": 50,
       "valuePrompt": {
         "prompt": "Valeur",
         "defaultValue": "50",
@@ -10861,6 +10863,7 @@
           ]
         }
       ],
+      "signValue": 50,
       "valuePrompt": {
         "prompt": "Valeur",
         "defaultValue": "50",
@@ -11639,6 +11642,7 @@
           ]
         }
       ],
+      "signValue": 30,
       "valuePrompt": {
         "prompt": "Valeur",
         "defaultValue": "30",
@@ -11690,6 +11694,7 @@
           ]
         }
       ],
+      "signValue": 50,
       "valuePrompt": {
         "prompt": "Valeur",
         "defaultValue": "50",
@@ -12419,11 +12424,12 @@
           "uniqueTags": [
             {
               "key": "minspeed",
-              "value": "30"
+              "valueTemplate": "$"
             }
           ]
         }
       ],
+      "signValue": 30,
       "valuePrompt": {
         "prompt": "Valeur",
         "defaultValue": "30",
@@ -12672,6 +12678,7 @@
           ]
         }
       ],
+      "signValue": 30,
       "valuePrompt": {
         "prompt": "Valeur",
         "defaultValue": "30",

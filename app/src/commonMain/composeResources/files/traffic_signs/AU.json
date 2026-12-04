@@ -1,6 +1,6 @@
 {
   "country": "AU",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "signs": [
     {
       "osmValuePart": "R1-1",

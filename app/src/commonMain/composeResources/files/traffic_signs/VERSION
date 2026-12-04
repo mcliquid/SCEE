@@ -1,5 +1,5 @@
-@osm-traffic-signs/converter@0.8.1
-sha256 e9faffd774c0c380451ca336ed22e371016f2c7e96db4b5be0a3658c4b7a0d51
-source https://registry.npmjs.org/@osm-traffic-signs/converter/-/converter-0.8.1.tgz
+@osm-traffic-signs/converter@0.9.0
+sha256 87deabb18590d2c727e052f2b6aa02d8598b68d91d4de8cfc6464cbbce209368
+source https://registry.npmjs.org/@osm-traffic-signs/converter/-/converter-0.9.0.tgz
 licence of catalogue data: AGPL-3.0-or-later (https://github.com/osmberlin/osm-traffic-sign-tool)
 licence of sign images: as stated per sign in the catalogue (AT: Public Domain; AU: Public Domain; BE: Public Domain; BR: Public Domain; CA: Public Domain; DE: Public Domain; FR: Public Domain; IT: Public Domain; PL: Public Domain)

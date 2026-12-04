@@ -1,5 +1,5 @@
 {
-    "package": "@osm-traffic-signs/converter@0.8.1",
+    "package": "@osm-traffic-signs/converter@0.9.0",
     "countries": [
         {
             "country": "AT",

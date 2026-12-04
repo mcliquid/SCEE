@@ -34,11 +34,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6.4.1
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK platform 37.2
-        run: sdkmanager "platforms;android-37.2"
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-37.2"
 
       - name: Verify CI diagnostics scripts
         run: |

@@ -95,7 +95,7 @@ fun <T> OsmQuestFormContainer(
     mapPosition: LatLon?,
     mapRotation: Float,
     mapTilt: Float,
-    mapMetersPerDp: Double,
+    mapMetersPerDp: Double?,
     onSetMapMarkers: (Iterable<Marker>?) -> Unit,
     onSetMapOverlay: (MapOverlayContent?) -> Unit,
     lastMapClick: MapClick?,

@@ -118,6 +118,7 @@ import de.westnordost.streetcomplete.screens.main.map.MainMapTrackState
 import de.westnordost.streetcomplete.screens.main.map.MainMapViewModel
 import de.westnordost.streetcomplete.screens.main.map.PinsMode
 import de.westnordost.streetcomplete.screens.main.map.getTrackBearing
+import de.westnordost.streetcomplete.screens.main.map.metersPerDpAtCenterOrNull
 import de.westnordost.streetcomplete.screens.main.map.offsetInWindow
 import de.westnordost.streetcomplete.screens.main.map.positionAtCenter
 import de.westnordost.streetcomplete.screens.main.map.rememberMainMapCameraState
@@ -157,6 +158,7 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.maplibre.compose.interaction.ClickEvent
 import org.maplibre.compose.interaction.ClickResult
+import org.maplibre.compose.location.HeadingEvent
 import org.maplibre.compose.location.HeadingRequest
 import org.maplibre.compose.location.LocationEvent
 import org.maplibre.compose.location.LocationMeasurement
@@ -415,11 +417,12 @@ fun MainScreen(
     fun getCrosshairPosition(): LatLon? =
         mapState.positionAtCenter(DpPadding.Zero)
 
-    fun getMetersPerDp(): Double =
-        mapState.metersPerDpAtLatitude(mapState.cameraPosition.center.latitude) ?: 0.0
+    fun getMetersPerDp(): Double? = mapState.metersPerDpAtCenterOrNull()
 
-    fun ClickEvent.toMapClick(): MapClick? =
-        position?.let { MapClick(it.toLatLon(), screenOffset, clickAreaSizeInMeters = getMetersPerDp() * 20) }
+    fun ClickEvent.toMapClick(): MapClick? {
+        val scale = getMetersPerDp() ?: return null
+        return position?.let { MapClick(it.toLatLon(), screenOffset, clickAreaSizeInMeters = scale * 20) }
+    }
 
     fun followPosition() {
         scope.launch {
@@ -574,8 +577,13 @@ fun MainScreen(
 
     LaunchedEffect(headingProvider) {
         val request = HeadingRequest { minimumInterval = 33.milliseconds }
-        headingProvider.updates(request).collect { headingMeasurement ->
-            heading = (headingMeasurement.bearing - Bearing.North).inDegrees.toFloat()
+        headingProvider.updates(request).collect { event ->
+            when (event) {
+                is HeadingEvent.Update ->
+                    heading = (event.measurement.bearing - Bearing.North).inDegrees.toFloat()
+                is HeadingEvent.Unavailable -> Unit
+                else -> Unit
+            }
         }
     }
 

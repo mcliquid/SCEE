@@ -15,7 +15,11 @@ val sceemcOAuthClientIdTest = oauthClientIdProperty("app.sceemc.oauth2ClientIdTe
 
 android {
     namespace = "de.westnordost.streetcomplete.app"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     dependenciesInfo {
         // Disables dependency metadata when building APKs.

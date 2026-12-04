@@ -43,6 +43,7 @@ import de.westnordost.streetcomplete.ui.common.NonPredictiveBackHandler
 import de.westnordost.streetcomplete.ui.common.bottom_sheet.BottomSheetFormScaffold
 import de.westnordost.streetcomplete.ui.common.dialogs.AreYouSureDialog
 import de.westnordost.streetcomplete.ui.common.dialogs.ConfirmDiscardDialog
+import de.westnordost.streetcomplete.screens.main.map.validMapMetersPerDp
 import de.westnordost.streetcomplete.ui.common.quest.LocalMapMetersPerDp
 import de.westnordost.streetcomplete.ui.common.quest.LocalMapRotation
 import de.westnordost.streetcomplete.ui.common.quest.LocalMapMarkersCallback
@@ -94,19 +95,18 @@ fun SplitWayForm(
 
     var cuts by rememberSerializable { mutableStateOf(emptyList<Pair<SplitPolylineAtPosition, Float>>()) }
 
-    val metersPerDp = LocalMapMetersPerDp.current
-    val minDistanceToOtherCuts = (metersPerDp * 24).dp.toPx().toDouble()
-    val maxDistanceToCrosshair = (metersPerDp * 24).dp.toPx().toDouble()
-    val snapToVertexDistance = (metersPerDp * 12).dp.toPx().toDouble()
+    val metersPerDp = validMapMetersPerDp(LocalMapMetersPerDp.current)
+    val minDistanceToOtherCuts = metersPerDp?.let { (it * 24).dp.toPx().toDouble() }
+    val maxDistanceToCrosshair = metersPerDp?.let { (it * 24).dp.toPx().toDouble() }
+    val snapToVertexDistance = metersPerDp?.let { (it * 12).dp.toPx().toDouble() }
 
-    val scissorsPosition = remember(mapPosition) {
-        mapPosition?.let {
-            wayGeometry.polylines.first().getSplitAt(
-                position = mapPosition,
-                maxDistance = maxDistanceToCrosshair,
-                snapToVertexDistance = snapToVertexDistance,
-            )
-        }
+    val scissorsPosition = remember(mapPosition, maxDistanceToCrosshair, snapToVertexDistance) {
+        if (mapPosition == null || maxDistanceToCrosshair == null || snapToVertexDistance == null) null
+        else wayGeometry.polylines.first().getSplitAt(
+            position = mapPosition,
+            maxDistance = maxDistanceToCrosshair,
+            snapToVertexDistance = snapToVertexDistance,
+        )
     }
     val scissorsAngle = remember(scissorsPosition) {
         (when (scissorsPosition) {
@@ -125,6 +125,7 @@ fun SplitWayForm(
     val isFormComplete = if (requiredCuts != null) cuts.size == requiredCuts else cuts.size >= if (way.isClosed) 2 else 1
     val canSplitHere = scissorsPosition != null
         && (requiredCuts == null || cuts.size < requiredCuts)
+        && minDistanceToOtherCuts != null
         && cuts.all { scissorsPosition.pos.distanceTo(it.first.pos) >= minDistanceToOtherCuts }
 
     val snipAnimation = remember { Animatable(0f) }

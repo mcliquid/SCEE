@@ -73,7 +73,7 @@ fun OverlayFormContainer(
     mapRotation: Float,
     mapTilt: Float,
     mapPosition: LatLon,
-    mapMetersPerDp: Double,
+    mapMetersPerDp: Double?,
     onSetMapMarkers: (Iterable<Marker>?) -> Unit,
     onSetMapOverlay: (MapOverlayContent?) -> Unit,
     onSetOverlayVisible: (Boolean) -> Unit = {},

@@ -98,7 +98,7 @@ fun MainScreenControls(
     onClickUndo: () -> Unit,
 
     // scale bar
-    metersPerDp: () -> Double,
+    metersPerDp: () -> Double?,
 
     onClickSearch: (() -> Unit)? = null,
 

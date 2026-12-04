@@ -3,7 +3,7 @@
 # Build plugins
 kotlin = "2.4.21"
 agp = "9.5.3"
-compose = "1.12.2"
+compose = "1.13.0"
 buildkonfig = "0.24.1"
 # Keep compatible with Kotlin: https://mokkery.dev/docs/Setup/#compatibility
 mokkery = "3.6.0"
@@ -37,7 +37,7 @@ javaDiffUtils = "4.18"
 androidGpxParser = "2.3.1"
 
 # UI
-maplibre = "0.20.0"
+maplibre = "0.21.0"
 navigationevent = "1.1.0"
 navigation3 = "1.2.0"
 lifecycle = "2.11.0"
@@ -51,7 +51,7 @@ composeWebview = "1.0.3"
 # Android
 # The Jetpack Compose version that the Compose Multiplatform version above depends on, which
 # may differ (e.g. for patch releases)
-androidxCompose = "1.12.1"
+androidxCompose = "1.13.1"
 activity = "1.13.0"
 material = "1.14.0"
 appcompat = "1.8.0"

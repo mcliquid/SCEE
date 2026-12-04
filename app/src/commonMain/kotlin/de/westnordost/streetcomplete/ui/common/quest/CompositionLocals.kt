@@ -28,7 +28,8 @@ val LocalElement = compositionLocalOf<Element?> { null }
 
 val LocalMapRotation = compositionLocalOf<Float> { 0f }
 val LocalMapTilt = compositionLocalOf<Float> { 0f }
-val LocalMapMetersPerDp = compositionLocalOf<Double> { 0.0 }
+/** Map scale (meters per dp) from the live viewport; null until the map reports a valid scale. */
+val LocalMapMetersPerDp = compositionLocalOf<Double?> { null }
 
 val LocalLastMapClick = compositionLocalOf<MapClick?> { null }
 

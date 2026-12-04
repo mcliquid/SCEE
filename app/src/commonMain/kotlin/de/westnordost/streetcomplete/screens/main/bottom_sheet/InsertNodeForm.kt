@@ -76,6 +76,8 @@ import de.westnordost.streetcomplete.util.math.PositionOnWay
 import de.westnordost.streetcomplete.util.math.VertexOfWay
 import de.westnordost.streetcomplete.util.math.affectedWayIds
 import de.westnordost.streetcomplete.util.math.buildInsertNodeSnapIndex
+import de.westnordost.streetcomplete.screens.main.map.validMapMetersPerDp
+import de.westnordost.streetcomplete.util.math.InsertNodeTargets
 import de.westnordost.streetcomplete.util.math.getInsertNodeTargets
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -105,10 +107,13 @@ fun InsertNodeForm(
         }
         onDismiss()
     }
-    val metersPerDp = LocalMapMetersPerDp.current
-    val maxDistanceToCrosshair = (metersPerDp * 24).dp.toPx().toDouble()
-    val snapToVertexDistance = (metersPerDp * 12).dp.toPx().toDouble()
-    val snapReachMeters = maxOf(maxDistanceToCrosshair, snapToVertexDistance)
+    val metersPerDp = validMapMetersPerDp(LocalMapMetersPerDp.current)
+    val maxDistanceToCrosshair = metersPerDp?.let { (it * 24).dp.toPx().toDouble() }
+    val snapToVertexDistance = metersPerDp?.let { (it * 12).dp.toPx().toDouble() }
+    val snapReachMeters = when {
+        maxDistanceToCrosshair == null || snapToVertexDistance == null -> 0.0
+        else -> maxOf(maxDistanceToCrosshair, snapToVertexDistance)
+    }
     val levelSnapEpoch = remember(levelFilter.isEnabled, levelFilter.allowedLevel) {
         levelFilter.isEnabled to levelFilter.allowedLevel
     }
@@ -186,15 +191,19 @@ fun InsertNodeForm(
     NonPredictiveBackHandler { restoreBackgroundAndDismiss() }
     val snapDataReady = insertNodeSnapDataReady(mapDataRevision, mapDataAppliedRevision)
     val targets = remember(mapPosition, snapIndex, levelSnapEpoch, metersPerDp, hasIncompleteWays, maxDistanceToCrosshair, snapToVertexDistance, mapDataAppliedRevision) {
-        mapPosition.getInsertNodeTargets(
-            ways = ways,
-            isCandidate = { levelFilter.levelAllowed(it) },
-            maxDistance = maxDistanceToCrosshair,
-            snapToVertexDistance = snapToVertexDistance,
-            ambiguityDistance = snapToVertexDistance / 4,
-            allowPreselection = !hasIncompleteWays,
-            index = snapIndex,
-        )
+        if (maxDistanceToCrosshair == null || snapToVertexDistance == null) {
+            InsertNodeTargets(emptyList(), null)
+        } else {
+            mapPosition.getInsertNodeTargets(
+                ways = ways,
+                isCandidate = { levelFilter.levelAllowed(it) },
+                maxDistance = maxDistanceToCrosshair,
+                snapToVertexDistance = snapToVertexDistance,
+                ambiguityDistance = snapToVertexDistance / 4,
+                allowPreselection = !hasIncompleteWays,
+                index = snapIndex,
+            )
+        }
     }
     val positionOnWay = remember(targets, snapDataReady) {
         if (snapDataReady) targets.preselected else null

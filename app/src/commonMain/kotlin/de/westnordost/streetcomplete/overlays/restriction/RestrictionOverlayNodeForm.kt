@@ -42,6 +42,7 @@ import de.westnordost.streetcomplete.ui.common.item_select.ImageWithLabel
 import de.westnordost.streetcomplete.ui.common.overlay.OverlayForm
 import de.westnordost.streetcomplete.ui.common.quest.OnMap
 import de.westnordost.streetcomplete.util.ktx.toPosition
+import de.westnordost.streetcomplete.screens.main.map.validMapMetersPerDp
 import de.westnordost.streetcomplete.ui.common.quest.LocalMapMetersPerDp
 import de.westnordost.streetcomplete.ui.common.quest.LocalMapRotation
 import de.westnordost.streetcomplete.ui.ktx.selectionFrame
@@ -85,12 +86,13 @@ fun RestrictionOverlayNodeForm(
             mapDataWithEditsSource.getRestrictionNodeWays(it.enclosingBoundingBox(100.0))
         }
     }
-    val metersPerDp = LocalMapMetersPerDp.current
-    val maxDistanceToCrosshair = metersPerDp * 24
-    val snapToVertexDistance = metersPerDp * 12
+    val metersPerDp = validMapMetersPerDp(LocalMapMetersPerDp.current)
+    val maxDistanceToCrosshair = metersPerDp?.let { it * 24 }
+    val snapToVertexDistance = metersPerDp?.let { it * 12 }
 
-    val rawPositionOnWay = remember(position, roads, metersPerDp) {
+    val rawPositionOnWay = remember(position, roads, maxDistanceToCrosshair, snapToVertexDistance) {
         if (position == null || roads == null) return@remember null
+        if (maxDistanceToCrosshair == null || snapToVertexDistance == null) return@remember null
         position.getPositionOnWays(
             ways = roads,
             maxDistance = maxDistanceToCrosshair,

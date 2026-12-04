@@ -21,8 +21,9 @@ import kotlin.time.Duration.Companion.milliseconds
 /** The position shown at the center of the map area inside the given [padding], e.g. where the
  *  crosshair is drawn while a form is open. Null if the map has no size yet. */
 fun MapState.positionAtCenter(padding: DpPadding): LatLon? {
-    val size = viewport?.size ?: return null
-    return positionFromScreenLocation(DpOffset(
+    val vp = viewport ?: return null
+    val size = vp.size
+    return vp.positionFromScreenLocation(DpOffset(
         padding.left + (size.width - padding.left - padding.right) / 2,
         padding.top + (size.height - padding.top - padding.bottom) / 2,
     ))?.toLatLon()
@@ -38,7 +39,7 @@ fun PaddingValues.toDpPadding(layoutDirection: LayoutDirection) = DpPadding(
 /** The offset of [position] in the window, given the [mapOrigin] in the window. Null if the map
  *  has no size yet. */
 fun MapState.offsetInWindow(position: LatLon, mapOrigin: Offset, density: Density): Offset? =
-    screenLocationFromPosition(position.toPosition())?.let {
+    viewport?.screenLocationFromPosition(position.toPosition())?.let {
         with(density) { Offset(it.x.toPx(), it.y.toPx()) } + mapOrigin
     }
 
@@ -48,7 +49,7 @@ suspend fun MapState.animateTo(geometry: ElementGeometry, padding: DpPadding) {
     val fitted = cameraForGeometry(
         geometry.toGeometry(),
         CameraFit(bearing = camera.bearing, pitch = camera.pitch, cameraPadding = padding),
-    )
+    ) ?: return
     // zoom in a bit less than fully to keep a margin around the element, and not too far for points
     val targetZoom = min(fitted.zoom - 0.5, 19.0)
     val zoomDiff = abs(camera.zoom - targetZoom)

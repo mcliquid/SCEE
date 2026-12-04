@@ -43,6 +43,10 @@ internal class InsertNodeFormSnapTest {
         assertNull(targetsAt(LatLon(0.01, 0.0)).preselected)
     }
 
+    @Test fun `zero map scale does not preselect away from ways`() {
+        assertNull(targetsAt(LatLon(0.00001, 0.0), metersPerDp = 0.0).preselected)
+    }
+
     @Test fun `saved action follows crosshair target not ambiguous long press`() {
         assertNull(targetsAt(LatLon(0.00001, 0.0)).preselected)
         val onFootway = assertIs<PositionOnWaySegment>(targetsAt(LatLon(0.0, 0.0)).preselected)

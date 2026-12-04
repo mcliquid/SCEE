@@ -49,6 +49,7 @@ import de.westnordost.streetcomplete.ui.common.Pin
 import de.westnordost.streetcomplete.ui.common.dialogs.AreYouSureDialog
 import de.westnordost.streetcomplete.ui.common.overlay.OverlayForm
 import de.westnordost.streetcomplete.ui.common.quest.AnswerItem
+import de.westnordost.streetcomplete.screens.main.map.validMapMetersPerDp
 import de.westnordost.streetcomplete.ui.common.quest.LocalMapMetersPerDp
 import de.westnordost.streetcomplete.ui.common.quest.MapClick
 import de.westnordost.streetcomplete.ui.common.quest.OnMap
@@ -98,13 +99,14 @@ fun AddressOverlayForm(
             mapDataWithEditsSource.getBuildingOutlines(position.enclosingBoundingBox(100.0))
         }
     }
-    val metersPerDp = LocalMapMetersPerDp.current
-    val maxDistanceToCrosshair = (metersPerDp * 24).dp.toPx().toDouble()
-    val snapToVertexDistance = (metersPerDp * 12).dp.toPx().toDouble()
+    val metersPerDp = validMapMetersPerDp(LocalMapMetersPerDp.current)
+    val maxDistanceToCrosshair = metersPerDp?.let { (it * 24).dp.toPx().toDouble() }
+    val snapToVertexDistance = metersPerDp?.let { (it * 12).dp.toPx().toDouble() }
 
-    val positionOnWay = remember(position, buildingOutlines) {
+    val positionOnWay = remember(position, buildingOutlines, maxDistanceToCrosshair, snapToVertexDistance) {
         if (position == null) return@remember null
         if (buildingOutlines == null) return@remember null
+        if (maxDistanceToCrosshair == null || snapToVertexDistance == null) return@remember null
 
         position.getPositionOnWays(
             ways = buildingOutlines,

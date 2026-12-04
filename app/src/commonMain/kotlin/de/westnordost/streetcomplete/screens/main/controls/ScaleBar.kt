@@ -33,7 +33,7 @@ import org.maplibre.compose.overlay.ScaleBarMeasures
  */
 @Composable
 fun ScaleBar(
-    metersPerDp: () -> Double,
+    metersPerDp: () -> Double?,
     modifier: Modifier = Modifier,
     measures: ScaleBarMeasures = ScaleBarDefaults.measures(),
     haloColor: Color = MaterialTheme.colors.surface,
@@ -43,8 +43,9 @@ fun ScaleBar(
     textStyle: TextStyle = MaterialTheme.typography.caption,
     alignment: Alignment.Horizontal = Alignment.Start,
 ) {
+    val scale = metersPerDp() ?: return
     ScaleBar(
-        metersPerDp = metersPerDp,
+        metersPerDp = { metersPerDp() ?: scale },
         modifier = modifier,
         measures = measures,
         color = color,

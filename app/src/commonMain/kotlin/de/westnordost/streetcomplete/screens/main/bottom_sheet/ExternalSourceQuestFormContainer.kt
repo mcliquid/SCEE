@@ -79,7 +79,7 @@ fun ExternalSourceQuestFormContainer(
     mapPosition: LatLon?,
     mapRotation: Float,
     mapTilt: Float,
-    mapMetersPerDp: Double,
+    mapMetersPerDp: Double?,
     onSetMapMarkers: (Iterable<Marker>) -> Unit,
     modifier: Modifier = Modifier,
     countryBoundaries: CountryBoundaries = koinInject(),

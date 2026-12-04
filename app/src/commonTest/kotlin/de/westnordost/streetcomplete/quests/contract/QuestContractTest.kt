@@ -6,6 +6,11 @@ import de.westnordost.streetcomplete.quests.seating.AddSeating
 import de.westnordost.streetcomplete.quests.seating.Seating
 import de.westnordost.streetcomplete.quests.barrier_opening.AddBarrierOpening
 import de.westnordost.streetcomplete.quests.bicycle_bypass.AddBicycleBypass
+import de.westnordost.streetcomplete.quests.surface_colour.AddCyclewaySurfaceColour
+import de.westnordost.streetcomplete.quests.surface_colour.AddRoadAttachedCyclewaySurfaceColour
+import de.westnordost.streetcomplete.osm.surface_colour.RoadCyclewaySurfaceColourAnswer
+import de.westnordost.streetcomplete.osm.surface_colour.SurfaceColour
+import de.westnordost.streetcomplete.osm.surface_colour.SurfaceColourAnswer
 import de.westnordost.streetcomplete.quests.barrier_opening.BarrierWidth
 import de.westnordost.streetcomplete.quests.width.WidthAnswer
 import de.westnordost.streetcomplete.osm.length.Length
@@ -60,6 +65,43 @@ internal fun questContractFixtures(): List<QuestContract<*>> = buildList {
                 ))).any { it.id == n.id }
             }, setOf("source:height")))
     }
+    val surfaceColour = AddCyclewaySurfaceColour()
+    val surfaceColourWays = listOf(
+        mapOf("highway" to "cycleway", "surface" to "asphalt"),
+        mapOf("highway" to "cycleway", "cycleway" to "crossing", "crossing:markings" to "lines",
+            "crossing:markings:colour" to "white"),
+        mapOf("highway" to "path", "bicycle" to "designated", "foot" to "designated",
+            "segregated" to "yes", "surface" to "paving_stones"),
+    )
+    for (tags in surfaceColourWays) {
+        for (colour in listOf(SurfaceColour.NONE, SurfaceColour.RED)) {
+            add(QuestContract(surfaceColour, SurfaceColourAnswer.of(colour), tags,
+                { surfaceColour.isApplicableTo(way(nodes = listOf(1, 2), tags = it)) == true },
+                setOf("surface", "crossing:markings", "crossing:markings:colour", "bicycle", "foot", "segregated")))
+        }
+    }
+    add(QuestContract(surfaceColour, SurfaceColourAnswer.of(SurfaceColour.NONE),
+        mapOf("highway" to "crossing", "crossing" to "traffic_signals", "bicycle" to "designated",
+            "crossing:markings:colour" to "white"),
+        { tags ->
+            val n = node(1, tags = tags)
+            surfaceColour.getApplicableElements(TestMapDataWithGeometry(listOf(n))).any { it.id == n.id }
+        },
+        setOf("crossing:markings:colour")))
+    val roadSurfaceColour = AddRoadAttachedCyclewaySurfaceColour()
+    val road = mapOf("highway" to "residential", "surface" to "asphalt")
+    for ((tags, answer) in listOf(
+        road + ("cycleway:right" to "lane") to
+            RoadCyclewaySurfaceColourAnswer(right = SurfaceColourAnswer.of(SurfaceColour.RED)),
+        road + ("cycleway:both" to "lane") to
+            RoadCyclewaySurfaceColourAnswer(SurfaceColourAnswer.of(SurfaceColour.NONE), SurfaceColourAnswer.of(SurfaceColour.NONE)),
+        road + ("cycleway:both" to "track") to
+            RoadCyclewaySurfaceColourAnswer(SurfaceColourAnswer.of(SurfaceColour.RED), SurfaceColourAnswer.of(SurfaceColour.NONE)),
+    )) {
+        add(QuestContract(roadSurfaceColour, answer, tags,
+            { roadSurfaceColour.isApplicableTo(way(nodes = listOf(1, 2), tags = it)) },
+            setOf("surface", "cycleway:right", "cycleway:both")))
+    }
 }
 
 class QuestContractTest {
@@ -71,6 +113,17 @@ class QuestContractTest {
 
     @Test fun `bicycle bypass writes only bicycle_bypass and closes quest`() {
         questContractFixtures().filter { it.quest is AddBicycleBypass }.forEach { it.verify() }
+    }
+
+    @Test fun `surface colour quests write only colour keys and close the quest`() {
+        val fixtures = questContractFixtures().filter {
+            it.quest is AddCyclewaySurfaceColour || it.quest is AddRoadAttachedCyclewaySurfaceColour
+        }
+        assertEquals(10, fixtures.size)
+        for (fixture in fixtures) {
+            val after = fixture.verify()
+            assertEquals(null, after["surface:colour"]?.takeIf { fixture.quest is AddRoadAttachedCyclewaySurfaceColour })
+        }
     }
 
     @Test fun `measured barrier width closes legacy estimate quest on a footway`() {

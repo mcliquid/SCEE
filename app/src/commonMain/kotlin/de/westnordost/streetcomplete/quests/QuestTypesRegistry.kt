@@ -253,6 +253,8 @@ import de.westnordost.streetcomplete.quests.surface.AddPitchSurface
 import de.westnordost.streetcomplete.quests.surface.AddRoadAttachedCyclewaySurface
 import de.westnordost.streetcomplete.quests.surface.AddRoadSurface
 import de.westnordost.streetcomplete.quests.surface.AddSidewalkSurface
+import de.westnordost.streetcomplete.quests.surface_colour.AddCyclewaySurfaceColour
+import de.westnordost.streetcomplete.quests.surface_colour.AddRoadAttachedCyclewaySurfaceColour
 import de.westnordost.streetcomplete.quests.tactile_paving.AddTactilePavingBusStop
 import de.westnordost.streetcomplete.quests.tactile_paving.AddTactilePavingCrosswalk
 import de.westnordost.streetcomplete.quests.tactile_paving.AddTactilePavingKerb
@@ -742,6 +744,8 @@ fun getQuestTypeList(
     EE_QUEST_OFFSET + 210 to AddCyclewaySeparation(),
     EE_QUEST_OFFSET + 211 to AddRoadAttachedCyclewaySurface(),
     EE_QUEST_OFFSET + 212 to AddCrossingMarkingsColour(),
+    EE_QUEST_OFFSET + 216 to AddCyclewaySurfaceColour(), // surface:colour of cycleways / bicycle crossings; disabled by default
+    EE_QUEST_OFFSET + 217 to AddRoadAttachedCyclewaySurfaceColour(), // cycleway:<side>:surface:colour; disabled by default
     EE_QUEST_OFFSET + 202 to AddWaterwayCrossing(),
     EE_QUEST_OFFSET + 203 to AddBicycleInPedestrianStreet(),
     EE_QUEST_OFFSET + 204 to AddWaterBottleFill(), // #510 bottle refill survey at water sources

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.1" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+ <defs><clipPath id="c"><path d="M64,64m-64,0a64,64 0,1 1,128 0a64,64 0,1 1,-128 0"/></clipPath></defs>
+ <!-- sky: same blue as the crossing markings colour quest icon -->
+ <path d="M64,64m-64,0a64,64 0,1 1,128 0a64,64 0,1 1,-128 0" fill="#529add"/>
+ <!-- uncoloured road surface -->
+ <path d="M1.12,75.9A64,64 0,0 0,126.88 75.9z" fill="#7d7d7d"/>
+ <!-- coloured (coated) cycling area across the road, in perspective: a whole area, not single lines -->
+ <g clip-path="url(#c)">
+  <path d="M52,75.9h32l30,52.1h-92z" fill="#000" fill-opacity=".2"/>
+  <path d="M48,75.9h32l30,52.1h-92z" fill="#c84747"/>
+ </g>
+ <!-- bicycle -->
+ <g transform="translate(25.6 18.6) scale(0.6)" opacity=".2">
+  <path d="m50.35,55.69a21.68,21.68 0,0 1,-21.68 21.68,21.68 21.68,0 0,1 -21.68,-21.68 21.68,21.68 0,0 1,21.68 -21.68,21.68 21.68,0 0,1 21.68,21.68m70.64,-0a21.68,21.68 0,0 1,-21.68 21.68,21.68 21.68,0 0,1 -21.68,-21.68 21.68,21.68 0,0 1,21.68 -21.68,21.68 21.68,0 0,1 21.68,21.68m-80.27,-33.39 l27.4,33.27h31.31l-21.53,-33.27h-37.18m37.18,-7.83 l9.54,-0.02m-19.32,41.12 l9.78,-41.1m-48.93,41.1 l16.31,-48.56h15.66" fill="none" stroke="#000" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+ </g>
+ <g transform="translate(25.6 14.6) scale(0.6)">
+  <path d="m50.35,55.69a21.68,21.68 0,0 1,-21.68 21.68,21.68 21.68,0 0,1 -21.68,-21.68 21.68,21.68 0,0 1,21.68 -21.68,21.68 21.68,0 0,1 21.68,21.68m70.64,-0a21.68,21.68 0,0 1,-21.68 21.68,21.68 21.68,0 0,1 -21.68,-21.68 21.68,21.68 0,0 1,21.68 -21.68,21.68 21.68,0 0,1 21.68,21.68m-80.27,-33.39 l27.4,33.27h31.31l-21.53,-33.27h-37.18m37.18,-7.83 l9.54,-0.02m-19.32,41.12 l9.78,-41.1m-48.93,41.1 l16.31,-48.56h15.66" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+ </g>
+</svg>

@@ -642,6 +642,31 @@
     <string name="quest_crossing_markings_colour_blue">Blue</string>
     <string name="quest_crossing_markings_colour_other">Other colour</string>
     <string name="quest_crossing_markings_colour_other_hint">Enter a colour name (for example orange) or an sRGB hex code (for example #ff8800). Use lowercase English colour names where possible.</string>
+    <string name="quest_surfaceColour_title">What colour is the surface of this cycleway?</string>
+    <string name="quest_surfaceColour_crossing_title">What colour is the surface of this bicycle crossing?</string>
+    <string name="quest_surfaceColour_shared_title">What colour is the surface of this shared foot- and cycleway?</string>
+    <string name="quest_surfaceColour_segregated_title">What colour is the surface of the cycle part of this path?</string>
+    <string name="quest_surfaceColour_segregated_crossing_title">What colour is the surface of the cycle part of this crossing?</string>
+    <string name="quest_roadAttachedCyclewaySurfaceColour_title">What colour is the surface of the cycle lane or track beside the road?</string>
+    <string name="quest_surfaceColour_hint">This is about a coloured coating of the whole cycling area (e.g. a red cycle crossing), not about the colour of single marking lines. Choose “No coloured surface marking” for ordinary, uncoloured asphalt, concrete or paving. Only choose grey or black if the surface has really been coloured grey or black. If the colour changes along the way, split the way or skip the question.</string>
+    <string name="quest_surfaceColour_none">No coloured surface marking</string>
+    <string name="quest_surfaceColour_red">Red</string>
+    <string name="quest_surfaceColour_green">Green</string>
+    <string name="quest_surfaceColour_blue">Blue</string>
+    <string name="quest_surfaceColour_yellow">Yellow</string>
+    <string name="quest_surfaceColour_white">White</string>
+    <string name="quest_surfaceColour_grey">Grey</string>
+    <string name="quest_surfaceColour_black">Black</string>
+    <string name="quest_surfaceColour_brown">Brown</string>
+    <string name="quest_surfaceColour_orange">Orange</string>
+    <string name="quest_surfaceColour_other">Other colour</string>
+    <string name="quest_surfaceColour_other_hint">Enter one colour name (for example beige) or an sRGB hex code (for example #c84747). Use lowercase English colour names where possible. If there is no coloured surface, use the answer “No coloured surface marking” instead.</string>
+    <string name="quest_surfaceColour_left">Cycle lane / track on the left</string>
+    <string name="quest_surfaceColour_right">Cycle lane / track on the right</string>
+    <string name="quest_surfaceColour_same_both">Both sides have the same colour</string>
+    <string name="quest_surfaceColour_unanswered">Not answered yet</string>
+    <string name="quest_surfaceColour_existing">Already tagged: %1$s</string>
+    <string name="quest_surfaceColour_clear">Reset answer for: %1$s</string>
 
     <string name="quest_generalRef_hint">Reference number or code</string>
     <string name="quest_generalRef_disabled_msg">This quest is disabled by default because what is signed strongly varies by region and operator. You may need to refine the element selection for your area (e.g. remove street lamps, add maps, only select guideposts with hiking=yes, etc.)</string>

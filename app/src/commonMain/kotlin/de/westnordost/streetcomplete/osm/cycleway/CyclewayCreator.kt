@@ -35,7 +35,8 @@ fun Sides<CyclewayAndDirection>.applyTo(tags: Tags, isLeftHandTraffic: Boolean) 
     tags.expandSides("cycleway", "segregated", false)
     tags.expandSides("cycleway", "surface", false)
     tags.expandSides("cycleway", "smoothness", false)
-    for (suffix in listOf("surface", "smoothness")) {
+    tags.expandSides("cycleway", "surface:colour", false)
+    for (suffix in listOf("surface", "smoothness", "surface:colour")) {
         for (key in getLastCheckDateKeys("cycleway:both:$suffix")) {
             val value = tags[key] ?: continue
             for (side in listOf("left", "right")) {
@@ -59,6 +60,7 @@ fun Sides<CyclewayAndDirection>.applyTo(tags: Tags, isLeftHandTraffic: Boolean) 
     tags.mergeSides("cycleway", "segregated")
     tags.mergeSides("cycleway", "surface")
     tags.mergeSides("cycleway", "smoothness")
+    tags.mergeSides("cycleway", "surface:colour")
     tags.mergeSides("sidewalk", "bicycle")
     tags.mergeSides("sidewalk", "bicycle:signed")
     tags.mergeSides("sidewalk", "oneway:bicycle")
@@ -228,8 +230,11 @@ private fun CyclewayAndDirection.applyTo(tags: Tags, isRight: Boolean, isLeftHan
     if (!cycleway.isLane && cycleway != TRACK && cycleway != SIDEWALK_EXPLICIT) {
         tags.remove("$cyclewayKey:surface")
         tags.remove("$cyclewayKey:smoothness")
+        // the colour of the surface of a lane / track is gone with the lane / track
+        tags.remove("$cyclewayKey:surface:colour")
         tags.removeCheckDatesForKey("$cyclewayKey:surface")
         tags.removeCheckDatesForKey("$cyclewayKey:smoothness")
+        tags.removeCheckDatesForKey("$cyclewayKey:surface:colour")
     }
 
     // clear previous cycleway:lane value

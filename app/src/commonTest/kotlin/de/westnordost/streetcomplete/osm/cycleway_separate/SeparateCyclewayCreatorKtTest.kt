@@ -477,6 +477,45 @@ class SeparateCyclewayCreatorKtTest {
         )
     }
 
+    @Test fun `apply non-segregated removes cycleway part surface colour`() {
+        val changes = NON_SEGREGATED.appliedTo(mapOf(
+            "highway" to "path",
+            "foot" to "designated",
+            "segregated" to "yes",
+            "cycleway:surface:colour" to "red",
+            "check_date:cycleway:surface:colour" to "2020-01-01",
+        ))
+        assertTrue(StringMapEntryModify("segregated", "yes", "no") in changes)
+        assertTrue(StringMapEntryDelete("cycleway:surface:colour", "red") in changes)
+        assertTrue(StringMapEntryDelete("check_date:cycleway:surface:colour", "2020-01-01") in changes)
+    }
+
+    @Test fun `apply segregated removes shared surface colour when leaving shared segregation`() {
+        val changes = SEGREGATED.appliedTo(mapOf(
+            "highway" to "path",
+            "bicycle" to "designated",
+            "foot" to "designated",
+            "segregated" to "no",
+            "surface:colour" to "red",
+            "check_date:surface:colour" to "2020-01-01",
+        ))
+        assertTrue(StringMapEntryModify("segregated", "no", "yes") in changes)
+        assertTrue(StringMapEntryDelete("surface:colour", "red") in changes)
+        assertTrue(StringMapEntryDelete("check_date:surface:colour", "2020-01-01") in changes)
+    }
+
+    @Test fun `apply segregated again keeps cycleway part surface colour`() {
+        val builder = StringMapChangesBuilder(mapOf(
+            "highway" to "path",
+            "bicycle" to "designated",
+            "foot" to "designated",
+            "segregated" to "yes",
+            "cycleway:surface:colour" to "red",
+        ))
+        SEGREGATED.applyTo(builder)
+        assertEquals("red", builder["cycleway:surface:colour"])
+    }
+
     @Test fun `apply segregated`() {
         assertEquals(
             setOf(

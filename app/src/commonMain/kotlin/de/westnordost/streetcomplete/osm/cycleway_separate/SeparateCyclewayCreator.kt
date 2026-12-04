@@ -4,12 +4,15 @@ import de.westnordost.streetcomplete.osm.Tags
 import de.westnordost.streetcomplete.osm.any
 import de.westnordost.streetcomplete.osm.cycleway_separate.SeparateCycleway.*
 import de.westnordost.streetcomplete.osm.hasCheckDateForKey
+import de.westnordost.streetcomplete.osm.removeCheckDatesForKey
 import de.westnordost.streetcomplete.osm.sidewalk.KNOWN_SIDEWALK_KEYS
 import de.westnordost.streetcomplete.osm.sidewalk.Sidewalk
 import de.westnordost.streetcomplete.osm.sidewalk.parseSidewalkSides
+import de.westnordost.streetcomplete.osm.surface_colour.getSurfaceColourKeys
 import de.westnordost.streetcomplete.osm.updateCheckDateForKey
 
 fun SeparateCycleway.applyTo(tags: Tags) {
+    val previousSegregated = tags["segregated"]
     val isCycleway = tags["highway"] == "cycleway"
     val isFootway = tags["highway"] == "footway"
 
@@ -103,6 +106,14 @@ fun SeparateCycleway.applyTo(tags: Tags) {
         }
     }
 
+    // Colour keys for segregated paths (`cycleway:surface:colour`) and shared paths (`surface:colour`)
+    // are incompatible. Do not migrate values between them — only remove tags that no longer apply.
+    when (this) {
+        NON_SEGREGATED -> tags.clearSurfaceColourKeys("cycleway:")
+        SEGREGATED -> if (previousSegregated != "yes") tags.clearSurfaceColourKeys()
+        else -> if (previousSegregated == "yes") tags.clearSurfaceColourKeys("cycleway:")
+    }
+
     // update check date
     if (!tags.hasChanges || tags.hasCheckDateForKey("bicycle")) {
         tags.updateCheckDateForKey("bicycle")
@@ -112,3 +123,9 @@ fun SeparateCycleway.applyTo(tags: Tags) {
 private val noCycling = setOf(
     "no", "dismount"
 )
+
+private fun Tags.clearSurfaceColourKeys(prefix: String = "") {
+    getSurfaceColourKeys(prefix).forEach { remove(it) }
+    val key = if (prefix.isEmpty()) "surface:colour" else "${prefix}surface:colour"
+    removeCheckDatesForKey(key)
+}

@@ -11,7 +11,9 @@
   "prConcurrentLimit": 5,
   "prHourlyLimit": 2,
   "automerge": false,
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "gitIgnoredAuthors": [
     "github-actions[bot]",
     "41898282+github-actions[bot]@users.noreply.github.com"

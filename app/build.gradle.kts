@@ -46,7 +46,7 @@ val nsiVersion = "9.0.20261121"
 /** Version of the traffic sign catalogue (npm package @osm-traffic-signs/converter) to use and the
  *  SHA-256 of its npm tarball
  *  see https://www.npmjs.com/package/@osm-traffic-signs/converter for latest version */
-val trafficSignsVersion = "0.8.1"
+val trafficSignsVersion = "0.9.0"
 val trafficSignsSha256 = "e9faffd774c0c380451ca336ed22e371016f2c7e96db4b5be0a3658c4b7a0d51"
 
 /** Project ID of the crowdsource translation platform (from where to pull translations from) */

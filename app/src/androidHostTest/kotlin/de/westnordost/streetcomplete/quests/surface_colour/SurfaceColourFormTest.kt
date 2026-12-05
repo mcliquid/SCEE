@@ -5,11 +5,16 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import de.westnordost.osmfeatures.FeatureDictionary
 import de.westnordost.streetcomplete.Prefs
 import de.westnordost.streetcomplete.data.meta.CountryInfo
@@ -131,5 +136,70 @@ class SurfaceColourFormTest {
         compose.waitForIdle()
         val red = SurfaceColourAnswer("red")
         assertEquals(listOf(RoadCyclewaySurfaceColourAnswer(red, red)), answers)
+    }
+
+    @Test fun `road colour picker other colour opens custom dialog`() {
+        val road = way(4, listOf(1, 2), mapOf("highway" to "residential", "cycleway:both" to "lane"))
+        show(AddRoadAttachedCyclewaySurfaceColour(), road) {
+            AddRoadAttachedCyclewaySurfaceColourForm({ }, road, pGeom(), country)
+        }
+        compose.onNodeWithText("Both sides have the same colour").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Other colour").onLast().performClick()
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+    }
+
+    @Test fun `road-attached per-side custom colours`() {
+        val road = way(5, listOf(1, 2), mapOf("highway" to "residential", "cycleway:both" to "lane"))
+        val answers = mutableListOf<RoadCyclewaySurfaceColourAnswer>()
+        show(AddRoadAttachedCyclewaySurfaceColour(), road) {
+            AddRoadAttachedCyclewaySurfaceColourForm({ if (it is Answer) answers += it.value }, road, pGeom(), country)
+        }
+        for ((sideLabel, value) in listOf(
+            "Cycle lane / track on the left" to "beige",
+            "Cycle lane / track on the right" to "#aabbcc",
+        )) {
+            compose.onNodeWithText(sideLabel).performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onAllNodesWithText("Other colour").onLast().performClick()
+            compose.waitForIdle()
+            compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput(value)
+            compose.onNodeWithText("OK").performClick()
+            compose.waitForIdle()
+        }
+        compose.onNodeWithContentDescription("OK").performClick()
+        compose.waitForIdle()
+        assertEquals(
+            listOf(
+                RoadCyclewaySurfaceColourAnswer(
+                    left = SurfaceColourAnswer("beige"),
+                    right = SurfaceColourAnswer("#aabbcc"),
+                )
+            ),
+            answers,
+        )
+    }
+
+    @Test fun `road both-sides picker applies same custom colour`() {
+        val road = way(6, listOf(1, 2), mapOf("highway" to "residential", "cycleway:both" to "lane"))
+        val answers = mutableListOf<RoadCyclewaySurfaceColourAnswer>()
+        show(AddRoadAttachedCyclewaySurfaceColour(), road) {
+            AddRoadAttachedCyclewaySurfaceColourForm({ if (it is Answer) answers += it.value }, road, pGeom(), country)
+        }
+        compose.onNodeWithText("Both sides have the same colour").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Other colour").onLast().performClick()
+        compose.waitForIdle()
+        compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("#c84747")
+        compose.onNodeWithText("OK").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("OK").performClick()
+        compose.waitForIdle()
+        val custom = SurfaceColourAnswer("#c84747")
+        assertEquals(listOf(RoadCyclewaySurfaceColourAnswer(custom, custom)), answers)
     }
 }

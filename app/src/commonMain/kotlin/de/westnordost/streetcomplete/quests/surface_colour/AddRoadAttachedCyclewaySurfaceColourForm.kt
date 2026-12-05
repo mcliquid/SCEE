@@ -140,20 +140,19 @@ fun AddRoadAttachedCyclewaySurfaceColourForm(
         SimpleItemSelectDialog(
             onDismissRequest = { selectingSides = emptyList() },
             columns = SimpleGridCells.Fixed(SURFACE_COLOURS_PER_ROW),
-            // null = other colour
-            items = SELECTABLE_SURFACE_COLOURS + listOf<SurfaceColour?>(null),
-            onSelected = { colour ->
-                if (colour == null) {
-                    otherColourSides = sides
-                } else {
-                    draft = withColour(draft, sides, SurfaceColourAnswer.of(colour))
+            items = SURFACE_COLOUR_GRID_OPTIONS,
+            onSelected = { option ->
+                when (option) {
+                    is SurfaceColourGridOption.Preset ->
+                        draft = withColour(draft, sides, SurfaceColourAnswer.of(option.colour))
+                    SurfaceColourGridOption.Custom ->
+                        otherColourSides = sides
                 }
             },
-            itemContent = { colour ->
-                if (colour != null) {
-                    SurfaceColourItem(colour)
-                } else {
-                    Text(
+            itemContent = { option ->
+                when (option) {
+                    is SurfaceColourGridOption.Preset -> SurfaceColourItem(option.colour)
+                    SurfaceColourGridOption.Custom -> Text(
                         stringResource(Res.string.quest_surfaceColour_other),
                         modifier = Modifier.padding(8.dp),
                     )

@@ -43,6 +43,16 @@ import org.jetbrains.compose.resources.stringResource
 /** Selectable colours, `none` first so that it is the most prominent answer. */
 val SELECTABLE_SURFACE_COLOURS: List<SurfaceColour> = SurfaceColour.entries.toList()
 
+/** One grid option in [SimpleItemSelectDialog] for surface colours. `Custom` is not nullable so
+ *  selection is always delivered to [onSelected] (the dialog ignores null items). */
+sealed interface SurfaceColourGridOption {
+    data class Preset(val colour: SurfaceColour) : SurfaceColourGridOption
+    data object Custom : SurfaceColourGridOption
+}
+
+val SURFACE_COLOUR_GRID_OPTIONS: List<SurfaceColourGridOption> =
+    SELECTABLE_SURFACE_COLOURS.map(SurfaceColourGridOption::Preset) + SurfaceColourGridOption.Custom
+
 val SurfaceColour.titleRes: StringResource get() = when (this) {
     SurfaceColour.NONE -> Res.string.quest_surfaceColour_none
     SurfaceColour.RED -> Res.string.quest_surfaceColour_red

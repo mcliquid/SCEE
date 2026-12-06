@@ -6,6 +6,7 @@ import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import java.io.FileWriter
+import java.time.Duration
 
 
 /** App version name, code and flavor */
@@ -583,6 +584,16 @@ compose.resources {
     )
 }
 tasks.withType<Test>().configureEach {
+    timeout.set(Duration.ofMinutes(25))
+    val heapDumpDir = layout.buildDirectory.dir("test-heapdumps/$name")
+    jvmArgs(
+        "-XX:+ExitOnOutOfMemoryError",
+        "-XX:+HeapDumpOnOutOfMemoryError",
+        "-XX:HeapDumpPath=${heapDumpDir.get().asFile.absolutePath}",
+    )
+    doFirst {
+        heapDumpDir.get().asFile.mkdirs()
+    }
     if (providers.environmentVariable("CI").isPresent) {
         testLogging {
             events(
@@ -596,6 +607,7 @@ tasks.withType<Test>().configureEach {
         }
     }
     if (name == "testAndroidHostTest") {
+        maxHeapSize = "2g"
         dependsOn(crossingVectors)
         systemProperty("crossing.vector.fixtures", crossingVectors.get().outputDirectory.dir("files/crossing").get().asFile.absolutePath)
     }

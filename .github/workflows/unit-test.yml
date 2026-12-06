@@ -64,6 +64,7 @@ jobs:
             ./gradlew :app:testAndroidHostTest --no-parallel --console=plain --no-build-cache
 
       - name: Run desktop unit tests
+        if: ${{ success() || failure() }}
         env:
           CI_DIAG_SUITE: desktopTest
         run: |

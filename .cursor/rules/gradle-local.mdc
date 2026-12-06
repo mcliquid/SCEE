@@ -1,0 +1,15 @@
+---
+description: Local Gradle and test runs — timeouts, console output, OOM handling
+globs:
+alwaysApply: true
+---
+
+# Local Gradle (SCEE-mc)
+
+Follow [`AGENTS.md`](../../AGENTS.md) → **Local Gradle invocations (agents)**.
+
+- No `-q` / `--quiet`; use `--console=plain`.
+- Daemon allowed; avoid `--no-daemon` without a concrete reason.
+- Focused Gradle runs: **10 min** wall-clock cap; full suites via CI unless the user asks otherwise.
+- On timeout: process status, daemon log, `jcmd … Thread.print` when possible; then kill only the identified Gradle/test tree; do not rerun the same command unchanged.
+- Never paper over OOM with weaker unrelated tests or smaller unrelated data.

@@ -71,7 +71,11 @@ When running Gradle locally from an agent shell:
 - On timeout: capture process status, the relevant Gradle daemon log (`GRADLE_USER_HOME/daemon/<version>/daemon-*.out.log`), and a thread dump (`jcmd <pid> Thread.print` on JDK) when possible; then terminate **only** the identified Gradle/test process tree. Do not repeat the same failing or hung command unchanged.
 - Do not weaken assertions, shrink unrelated test data, or relax performance thresholds to work around `OutOfMemoryError` in another test.
 
-**Windows/PowerShell wall-clock limit (must stop the process tree):** output-only timeouts are insufficient if Gradle workers keep running. Prefer the Gradle `Test` task `timeout` in `app/build.gradle.kts`. For an additional agent cap, start Gradle in a background job and kill matching `java`/`gradle` children under the project directory if the job exceeds the limit. On Linux/macOS use `timeout(1)` so the signal reaches the child process group.
+**Persistent Gradle user home:** prefer `%USERPROFILE%\.gradle` (or `$HOME/.gradle`) so dependency and wrapper caches survive across agent sessions. Ephemeral Cursor sandbox caches under `%LOCALAPPDATA%\Temp\cursor-sandbox-cache\` cause cold builds; set `GRADLE_USER_HOME` explicitly in the agent shell when policy allows (does not bypass sandbox isolation).
+
+**Wall-clock limit (must stop the process tree):** output-only timeouts are insufficient if Gradle workers keep running. Prefer the Gradle `Test` task `timeout` in `app/build.gradle.kts`. On Windows use [`scripts/Invoke-GradleWithTimeout.ps1`](scripts/Invoke-GradleWithTimeout.ps1) or an equivalent job-based kill. On Linux/macOS use `timeout(1)` so the signal reaches the child process group.
+
+See also [`docs/testing/test-strategy.md`](docs/testing/test-strategy.md).
 
 ## 6. Git and repository safety
 

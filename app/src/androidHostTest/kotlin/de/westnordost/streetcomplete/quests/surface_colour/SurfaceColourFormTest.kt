@@ -1,17 +1,15 @@
 package de.westnordost.streetcomplete.quests.surface_colour
 
 import android.app.Application
-import androidx.activity.ComponentActivity
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -52,10 +50,8 @@ import kotlin.test.assertEquals
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, qualifiers = "en-rUS-w800dp-h1600dp")
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@OptIn(ExperimentalTestApi::class)
 class SurfaceColourFormTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val compose = createComposeRule()
 
     private val preferences = inMemoryPrefs()
     private val country = CountryInfo("DE", listOf(IncompleteCountryInfo(isLeftHandTraffic = false)))
@@ -168,7 +164,9 @@ class SurfaceColourFormTest {
         compose.onNode(hasSetTextAction()).assertDoesNotExist()
     }
 
-    @Test fun `road-attached per-side custom colours`() {
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `road-attached per-side custom colours`() {
         val road = way(5, listOf(1, 2), mapOf("highway" to "residential", "cycleway:both" to "lane"))
         val answers = mutableListOf<RoadCyclewaySurfaceColourAnswer>()
         show(AddRoadAttachedCyclewaySurfaceColour(), road) {
@@ -199,7 +197,9 @@ class SurfaceColourFormTest {
         )
     }
 
-    @Test fun `road both-sides picker applies same custom colour`() {
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `road both-sides picker applies same custom colour`() {
         val road = way(6, listOf(1, 2), mapOf("highway" to "residential", "cycleway:both" to "lane"))
         val answers = mutableListOf<RoadCyclewaySurfaceColourAnswer>()
         show(AddRoadAttachedCyclewaySurfaceColour(), road) {

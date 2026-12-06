@@ -67,7 +67,7 @@ fun AddRoadAttachedCyclewaySurfaceColourForm(
         sides.fold(answer) { acc, side -> acc.with(side, colour) }
 
     val singlePart = openParts.singleOrNull()
-    if (otherColourSides.isEmpty() && singlePart != null) {
+    if (singlePart != null) {
         // only one side to answer: selecting a colour answers immediately
         QuestForm(
             on = on,
@@ -88,7 +88,7 @@ fun AddRoadAttachedCyclewaySurfaceColourForm(
                 )
             }
         }
-    } else if (otherColourSides.isEmpty()) {
+    } else {
         QuestForm(
             on = on,
             isComplete = canApplyRoadCyclewaySurfaceColourAnswer(draft, parts),

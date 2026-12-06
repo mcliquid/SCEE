@@ -67,7 +67,7 @@ fun AddRoadAttachedCyclewaySurfaceColourForm(
         sides.fold(answer) { acc, side -> acc.with(side, colour) }
 
     val singlePart = openParts.singleOrNull()
-    if (singlePart != null) {
+    if (otherColourSides.isEmpty() && singlePart != null) {
         // only one side to answer: selecting a colour answers immediately
         QuestForm(
             on = on,
@@ -88,7 +88,7 @@ fun AddRoadAttachedCyclewaySurfaceColourForm(
                 )
             }
         }
-    } else {
+    } else if (otherColourSides.isEmpty()) {
         QuestForm(
             on = on,
             isComplete = canApplyRoadCyclewaySurfaceColourAnswer(draft, parts),
@@ -135,7 +135,7 @@ fun AddRoadAttachedCyclewaySurfaceColourForm(
         }
     }
 
-    if (selectingSides.isNotEmpty()) {
+    if (selectingSides.isNotEmpty() && otherColourSides.isEmpty()) {
         val sides = selectingSides
         SimpleItemSelectDialog(
             onDismissRequest = { selectingSides = emptyList() },
@@ -145,8 +145,10 @@ fun AddRoadAttachedCyclewaySurfaceColourForm(
                 when (option) {
                     is SurfaceColourGridOption.Preset ->
                         draft = withColour(draft, sides, SurfaceColourAnswer.of(option.colour))
-                    SurfaceColourGridOption.Custom ->
+                    SurfaceColourGridOption.Custom -> {
+                        selectingSides = emptyList()
                         otherColourSides = sides
+                    }
                 }
             },
             itemContent = { option ->

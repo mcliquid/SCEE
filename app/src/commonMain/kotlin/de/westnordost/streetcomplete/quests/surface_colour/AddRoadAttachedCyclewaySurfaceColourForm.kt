@@ -135,7 +135,7 @@ fun AddRoadAttachedCyclewaySurfaceColourForm(
         }
     }
 
-    if (selectingSides.isNotEmpty() && otherColourSides.isEmpty()) {
+    if (selectingSides.isNotEmpty()) {
         val sides = selectingSides
         SimpleItemSelectDialog(
             onDismissRequest = { selectingSides = emptyList() },
@@ -145,10 +145,8 @@ fun AddRoadAttachedCyclewaySurfaceColourForm(
                 when (option) {
                     is SurfaceColourGridOption.Preset ->
                         draft = withColour(draft, sides, SurfaceColourAnswer.of(option.colour))
-                    SurfaceColourGridOption.Custom -> {
-                        selectingSides = emptyList()
+                    SurfaceColourGridOption.Custom ->
                         otherColourSides = sides
-                    }
                 }
             },
             itemContent = { option ->

@@ -21,12 +21,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -52,8 +52,6 @@ sealed interface SurfaceColourGridOption {
 
 val SURFACE_COLOUR_GRID_OPTIONS: List<SurfaceColourGridOption> =
     SELECTABLE_SURFACE_COLOURS.map(SurfaceColourGridOption::Preset) + SurfaceColourGridOption.Custom
-
-internal const val OTHER_SURFACE_COLOUR_INPUT_TAG = "other_surface_colour_input"
 
 val SurfaceColour.titleRes: StringResource get() = when (this) {
     SurfaceColour.NONE -> Res.string.quest_surfaceColour_none
@@ -144,8 +142,8 @@ fun OtherSurfaceColourDialog(
     onDismissRequest: () -> Unit,
     onConfirm: (SurfaceColourAnswer) -> Unit,
 ) {
-    var text by remember { mutableStateOf("") }
-    val normalized = normalizeOtherSurfaceColourInput(text)
+    var text by remember { mutableStateOf(TextFieldValue()) }
+    val normalized = normalizeOtherSurfaceColourInput(text.text)
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
@@ -156,8 +154,6 @@ fun OtherSurfaceColourDialog(
                 TextField2(
                     value = text,
                     onValueChange = { text = it },
-                    singleLine = true,
-                    modifier = Modifier.testTag(OTHER_SURFACE_COLOUR_INPUT_TAG),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                 )
                 if (normalized != null) {

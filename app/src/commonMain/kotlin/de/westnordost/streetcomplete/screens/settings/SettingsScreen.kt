@@ -45,6 +45,7 @@ import de.westnordost.streetcomplete.util.logs.DatabaseLogger
 import de.westnordost.streetcomplete.util.logs.Log
 import org.koin.compose.koinInject
 import de.westnordost.streetcomplete.ui.common.settings.Select
+import de.westnordost.streetcomplete.ui.ktx.scrollbar
 import de.westnordost.streetcomplete.util.ktx.getDisplayName
 import de.westnordost.streetcomplete.util.locale.NumberFormatter
 import org.jetbrains.compose.resources.StringResource
@@ -108,6 +109,8 @@ fun SettingsScreen(
         }
     }
 
+    val scrollState = rememberScrollState()
+
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(stringResource(Res.string.action_settings)) },
@@ -115,7 +118,8 @@ fun SettingsScreen(
             navigationIcon = { IconButton(onClick = onClickBack) { BackIcon() } },
         )
         Column(Modifier
-            .verticalScroll(rememberScrollState())
+            .scrollbar(scrollState)
+            .verticalScroll(scrollState)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(
                 WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
             ))

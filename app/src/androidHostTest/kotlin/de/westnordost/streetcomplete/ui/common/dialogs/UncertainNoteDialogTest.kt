@@ -39,11 +39,33 @@ class UncertainNoteDialogTest {
         compose.setContent { KoinIsolatedContext(koin) { MaterialTheme { UncertainNoteDialog(1, onDismiss) } } }
         compose.waitForIdle()
     }
+
+    /** Note ID [TextField] sits in [AlertDialog] unmerged semantics; wait for async load before input. */
+    private fun waitForLinkNoteIdField() {
+        compose.waitUntil(timeoutMillis = 5_000) {
+            try {
+                compose.onNodeWithText("Preserved note and photo URL", useUnmergedTree = true).assertExists()
+                compose.onNode(hasSetTextAction(), useUnmergedTree = true).assertIsEnabled()
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun enterLinkNoteId(id: String) {
+        waitForLinkNoteIdField()
+        val field = compose.onNode(hasSetTextAction(), useUnmergedTree = true)
+        field.performClick()
+        field.performTextInput(id)
+    }
+
     @Test fun `link requires positive ID and explicit confirmation`() {
         show()
         compose.onNodeWithText("Preserved note and photo URL").assertExists()
         compose.onNodeWithText("Link existing note").assertIsNotEnabled()
-        compose.onNode(hasSetTextAction()).performTextInput("123")
+        enterLinkNoteId("123")
         compose.onNodeWithText("Link existing note").performClick()
         compose.onNodeWithText("I checked this existing note. Link it without creating a new note: 123").assertExists()
         compose.onAllNodesWithText("Cancel").onLast().performClick()
@@ -76,7 +98,7 @@ class UncertainNoteDialogTest {
         dev.mokkery.everySuspend { api.lookup(123) } returns de.westnordost.streetcomplete.data.osmnotes.NoteLookup.Available(linked)
         var dismissed = false
         show { dismissed = true }
-        compose.onNode(hasSetTextAction()).performTextInput("123")
+        enterLinkNoteId("123")
         compose.onNodeWithText("Link existing note").performClick()
         verify(exactly(0)) { controller.acknowledgeCreation(any(), any()) }
         compose.onNodeWithText("OK").performClick()

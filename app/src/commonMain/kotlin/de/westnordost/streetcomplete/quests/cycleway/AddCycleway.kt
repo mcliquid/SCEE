@@ -13,6 +13,7 @@ import de.westnordost.streetcomplete.data.osm.mapdata.filter
 import de.westnordost.streetcomplete.data.osm.osmquests.OsmElementQuestType
 import de.westnordost.streetcomplete.data.osm.osmquests.QuestAction
 import de.westnordost.streetcomplete.data.user.achievements.EditTypeAchievement.BICYCLIST
+import de.westnordost.streetcomplete.quests.BooleanQuestSettingsDialog
 import de.westnordost.streetcomplete.osm.FILTER_BICYCLE_ACCESSIBLE
 import de.westnordost.streetcomplete.osm.Sides
 import de.westnordost.streetcomplete.osm.Tags
@@ -72,8 +73,29 @@ class AddCycleway(
     )
     override val hint = Res.string.quest_street_side_puzzle_tutorial
 
+    private val includeServiceRoads get() = prefs.getBoolean(PREF_INCLUDE_SERVICE_ROADS, false)
+
+    private fun passesRoadFilters(element: Element): Boolean =
+        roadsFilter.matches(element) &&
+        (includeServiceRoads || element.tags["highway"] != "service")
+
+    override val hasQuestSettings = true
+
+    @Composable
+    override fun QuestSettings(onDismissRequest: () -> Unit) {
+        BooleanQuestSettingsDialog(
+            prefs,
+            PREF_INCLUDE_SERVICE_ROADS,
+            false,
+            Res.string.pref_quest_add_cycleway_include_service_roads,
+            Res.string.quest_generic_hasFeature_yes,
+            Res.string.quest_generic_hasFeature_no,
+            onDismissRequest,
+        )
+    }
+
     override fun getApplicableElements(mapData: MapDataWithGeometry): Iterable<Element> {
-        val eligibleRoads = mapData.ways.filter { roadsFilter.matches(it) }
+        val eligibleRoads = mapData.ways.filter { passesRoadFilters(it) }
         return eligibleRoads.filter { way ->
             val position = mapData.getWayGeometry(way.id)?.center
             val countryInfo = position?.let { getCountryInfoByLocation(it) }
@@ -85,7 +107,7 @@ class AddCycleway(
     }
 
     override fun isApplicableTo(element: Element): Boolean? {
-        if (!roadsFilter.matches(element)) return false
+        if (!passesRoadFilters(element)) return false
         val hasMissingCycleway = if (initialSurveyRoadsFilter.matches(element)) {
             element.hasMissingRelevantCyclewayInfo(null)
         } else {
@@ -139,6 +161,8 @@ private val roadsFilter by lazy { """
       and bicycle != designated
       and !oneway:conditional and !oneway:bicycle:conditional
 """.toElementFilterExpression() }
+
+const val PREF_INCLUDE_SERVICE_ROADS = "qs_AddCycleway_include_service_roads"
 
 // streets for which missing cycleway information should be surveyed
 private val initialSurveyRoadsFilter by lazy { """

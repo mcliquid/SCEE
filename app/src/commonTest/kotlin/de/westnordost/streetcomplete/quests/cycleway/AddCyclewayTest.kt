@@ -11,8 +11,10 @@ import de.westnordost.streetcomplete.osm.cycleway.parseCyclewaySides
 import de.westnordost.streetcomplete.osm.cycleway.selectableOrNullValues
 import de.westnordost.streetcomplete.osm.oneway.Direction.BACKWARD
 import de.westnordost.streetcomplete.osm.oneway.Direction.FORWARD
+import de.westnordost.streetcomplete.Prefs
 import de.westnordost.streetcomplete.quests.answerAppliedTo
 import de.westnordost.streetcomplete.testutils.TestMapDataWithGeometry
+import de.westnordost.streetcomplete.testutils.inMemoryPrefs
 import de.westnordost.streetcomplete.testutils.pGeom
 import de.westnordost.streetcomplete.testutils.way
 import de.westnordost.streetcomplete.util.ktx.nowAsEpochMilliseconds
@@ -58,6 +60,7 @@ class AddCyclewayTest {
     @Test fun `oneway minor road without cycleway tags is applicable`() {
         assertMinorOnewayApplicability(mapOf("highway" to "residential", "maxspeed" to "30", "oneway" to "yes"), true)
         assertMinorOnewayApplicability(mapOf("highway" to "living_street", "oneway" to "yes"), true)
+        enableServiceRoads()
         assertMinorOnewayApplicability(mapOf("highway" to "service", "service" to "alley", "oneway" to "yes"), true)
     }
 
@@ -76,12 +79,14 @@ class AddCyclewayTest {
     }
 
     @Test fun `ordinary eligible service roads without subtype remain applicable`() {
+        enableServiceRoads()
         assertMinorOnewayApplicability(mapOf("highway" to "service", "oneway" to "yes"), true)
         assertMinorOnewayApplicability(mapOf("highway" to "service", "cycleway" to "track",
             "check_date:cycleway" to "2001-01-01"), true)
     }
 
     @Test fun `other service subtypes retain initial survey and resurvey eligibility`() {
+        enableServiceRoads()
         for (service in listOf("alley", "emergency_access")) {
             assertMinorOnewayApplicability(mapOf("highway" to "service", "service" to service,
                 "oneway" to "yes"), true)
@@ -167,6 +172,7 @@ class AddCyclewayTest {
             CyclewaySideRelevance(left = true, right = true),
             getCyclewaySideRelevance(serviceWay, serviceCycleways, false),
         )
+        enableServiceRoads()
         assertMinorOnewayApplicability(serviceTags, true)
     }
 
@@ -196,6 +202,7 @@ class AddCyclewayTest {
                 "LHT $oneway",
             )
         }
+        enableServiceRoads()
         for (serviceTags in listOf(
             mapOf("highway" to "service", "service" to "alley", "oneway" to "yes", "cycleway:right" to "no"),
             mapOf("highway" to "service", "oneway" to "yes", "cycleway:right" to "no"),
@@ -282,6 +289,7 @@ class AddCyclewayTest {
 
     @BeforeTest
     fun setUp() {
+        Prefs.preferences = inMemoryPrefs()
         questType = AddCycleway(getCountryInfoByLocation = { _ -> countryInfo })
     }
 
@@ -714,6 +722,81 @@ class AddCyclewayTest {
         // a residential way with maxspeed=30 and no other maxspeed tags is assumed to be in a max-speed 30 zone
         assertEquals(0, questType.getApplicableElements(mapData).toList().size)
         assertFalse(questType.isApplicableTo(residentialWayWithMaxspeed30)!!)
+    }
+
+    @Test fun `has quest settings for service road inclusion`() {
+        assertTrue(questType.hasQuestSettings)
+    }
+
+    @Test fun `default setting excludes eligible one-way service roads`() {
+        assertMinorOnewayApplicability(mapOf("highway" to "service", "oneway" to "yes"), false)
+        assertFalse(Prefs.preferences.contains(PREF_INCLUDE_SERVICE_ROADS))
+    }
+
+    @Test fun `default setting excludes service roads with old invalid or ambiguous cycleway tags`() {
+        for (tags in listOf(
+            mapOf("highway" to "service", "oneway" to "yes", "cycleway" to "track", "check_date:cycleway" to "2001-01-01"),
+            mapOf("highway" to "service", "oneway" to "yes", "cycleway" to "yes"),
+            mapOf("highway" to "service", "oneway" to "yes", "cycleway:left" to "something"),
+        )) {
+            assertMinorOnewayApplicability(tags, bulk = false, single = false)
+        }
+    }
+
+    @Test fun `enabling setting restores original service road eligibility`() {
+        Prefs.preferences.putBoolean(PREF_INCLUDE_SERVICE_ROADS, true)
+        assertMinorOnewayApplicability(mapOf("highway" to "service", "oneway" to "yes"), true)
+        assertMinorOnewayApplicability(
+            mapOf("highway" to "service", "oneway" to "yes", "cycleway" to "track", "check_date:cycleway" to "2001-01-01"),
+            true,
+        )
+    }
+
+    @Test fun `two-way service roads without cycleway tags stay ineligible when setting enabled`() {
+        enableServiceRoads()
+        val way = way(1L, listOf(1, 2), mapOf("highway" to "service"))
+        val mapData = TestMapDataWithGeometry(listOf(way))
+        mapData.wayGeometriesById[1L] = pGeom(0.0, 0.0)
+        assertEquals(0, questType.getApplicableElements(mapData).toList().size)
+        assertFalse(questType.isApplicableTo(way)!!)
+    }
+
+    @Test fun `service road safeguards stay effective when setting enabled`() {
+        enableServiceRoads()
+        assertMinorOnewayApplicability(
+            mapOf("highway" to "service", "service" to "drive-through", "oneway" to "yes"),
+            false,
+        )
+        assertMinorOnewayApplicability(
+            mapOf("highway" to "service", "service" to "driveway", "oneway" to "yes"),
+            false,
+        )
+    }
+
+    @Test fun `primary roads unaffected by service road setting`() {
+        assertApplicability(mapOf("highway" to "primary"), bulk = true, single = true)
+    }
+
+    @Test fun `service road setting applies to already constructed quest type`() {
+        val quest = AddCycleway { countryInfo }
+        val serviceWay = way(1L, listOf(1, 2), mapOf("highway" to "service", "oneway" to "yes"))
+        assertFalse(quest.isApplicableTo(serviceWay)!!)
+        Prefs.preferences.putBoolean(PREF_INCLUDE_SERVICE_ROADS, true)
+        assertTrue(quest.isApplicableTo(serviceWay)!!)
+        Prefs.preferences.remove(PREF_INCLUDE_SERVICE_ROADS)
+        assertFalse(quest.isApplicableTo(serviceWay)!!)
+    }
+
+    @Test fun `default exclusion is respected in bulk and single applicability checks`() {
+        val serviceWay = way(1L, listOf(1, 2), mapOf("highway" to "service", "oneway" to "yes"))
+        val mapData = TestMapDataWithGeometry(listOf(serviceWay))
+        mapData.wayGeometriesById[1L] = pGeom(0.0, 0.0)
+        assertEquals(0, questType.getApplicableElements(mapData).toList().size)
+        assertFalse(questType.isApplicableTo(serviceWay)!!)
+    }
+
+    private fun enableServiceRoads() {
+        Prefs.preferences.putBoolean(PREF_INCLUDE_SERVICE_ROADS, true)
     }
 
     private fun assertApplicability(

@@ -597,6 +597,7 @@
     <string name="quest_crossing_marking_value_zebra">Zebrastreifen</string>
     <string name="quest_crossing_marking_value_zebra_double">Zebrastreifen doppelt</string>
     <string name="pref_quest_pedestrian_crossing_markings_extended">Erweiterung „Gibt es bei diesem Fußgängerüberweg Markierungen auf dem Boden?“ aktivieren, sodass du die Art der Überquerungsmarkierungen definieren kannst</string>
+    <string name="pref_quest_add_cycleway_include_service_roads">Soll diese Aufgabe auch auf Erschließungsstraßen (highway=service) angezeigt werden?</string>
     <string name="pref_offset_fix_title2">Versatz für weiße Punkte entfernen</string>
     <string name="default_disabled_msg_caravanSiteType">Dieser Quest-Typ ist standardmäßig deaktiviert, da die Klassifizierung und Verwendung des Tags nicht häufig vorkommt.</string>
     <string name="quest_caravanSiteType_camp_site">Campingplatz - ein separater Wohnmobilstellplatz auf einem Campingplatz.</string>

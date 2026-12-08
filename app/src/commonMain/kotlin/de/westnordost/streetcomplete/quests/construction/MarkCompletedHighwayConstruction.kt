@@ -21,16 +21,15 @@ class MarkCompletedHighwayConstruction : OsmFilterQuestType<CompletedConstructio
           (highway = construction or highway and construction = minor)
           and (!opening_date or opening_date < today)
           and older today -2 weeks
-          and access !~ no|private
     """
     /*
-    Don't ask for `access=no` because when the user answers that the construction is done (#7420):
+    Upstream does not ask for ways with `access ~ no|private` (#7420), because when the construction
+    is done, existing access tags may be permanent (e.g. bus-only ways: `access=no` +
+    `psv=designated`) or may have been added only for the time of the construction.
 
-    1. removing the `access` key may damage the data in cases where the completed road actually
-       should also be tagged with that, e.g. bus-only ways (`access=no` + `psv=designated`)
-
-    2. not touching the `access` key may leave behind incorrect data just as well, when the previous
-       user added `access=no` just to denote that the road is not accessible during construction
+    SCEE-mc asks anyway: if the mapper answers that the construction is completed and the way has
+    any access tags, the form asks which of them still apply. Only the tags the mapper explicitly
+    deselected are removed, together with the completion in one edit. See ConstructionAccessTags.kt
     */
 
     override val changesetComment = "Determine whether road construction is now completed"
@@ -42,7 +41,8 @@ class MarkCompletedHighwayConstruction : OsmFilterQuestType<CompletedConstructio
 
     @Composable
     override fun Form(on: (QuestAction<CompletedConstructionAnswer>) -> Unit, element: Element, geometry: ElementGeometry, countryInfo: CountryInfo) {
-        MarkCompletedConstructionForm(
+        MarkCompletedHighwayConstructionForm(
+            tags = element.tags,
             title = stringResource(
                 when (element.tags["construction"]) {
                     "minor" -> Res.string.quest_construction_minor_title
@@ -77,6 +77,7 @@ class MarkCompletedHighwayConstruction : OsmFilterQuestType<CompletedConstructio
                         tags["highway"] = tags["construction"] ?: "road"
                     }
                     removeTagsDescribingConstruction(tags)
+                    removeDeselectedAccessTags(tags, answer.removedAccessTags)
                 } else {
                     tags.updateCheckDate()
                 }

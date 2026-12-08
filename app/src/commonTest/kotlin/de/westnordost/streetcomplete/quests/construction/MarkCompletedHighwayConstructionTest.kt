@@ -281,6 +281,44 @@ class MarkCompletedHighwayConstructionTest {
         assertEquals(original, edited)
     }
 
+    @Test fun `osm way 851787155 completion keeps undeleted access and removes only deselected temporary access`() {
+        val temporaryAccess = "no @ (2026 Apr 01 - 2027 Apr 01)"
+        val tags = mapOf(
+            "highway" to "construction",
+            "construction" to "residential",
+            "access" to "no",
+            "bicycle" to "yes",
+            "foot" to "yes",
+            "motor_vehicle" to "no",
+            "temporary:access" to temporaryAccess,
+        )
+        assertEquals(
+            mapOf(
+                "highway" to "residential",
+                "access" to "no",
+                "bicycle" to "yes",
+                "foot" to "yes",
+                "motor_vehicle" to "no",
+            ),
+            result(completed("temporary:access" to temporaryAccess), tags)
+        )
+    }
+
+    @Test fun `temporary access removal with completion can be fully reverted`() {
+        val temporaryAccess = "no @ (2026 Apr 01 - 2027 Apr 01)"
+        val original = mapOf(
+            "highway" to "construction",
+            "construction" to "residential",
+            "access" to "no",
+            "temporary:access" to temporaryAccess,
+        )
+        val changes = changes(completed("temporary:access" to temporaryAccess), original)
+        val edited = original.toMutableMap().also { changes.applyTo(it) }
+        assertEquals(mapOf("highway" to "residential", "access" to "no"), edited)
+        changes.reversed().applyTo(edited)
+        assertEquals(original, edited)
+    }
+
     @Test fun `not completed is unchanged and ignores access tags`() {
         val tags = mapOf("highway" to "construction", "access" to "no")
         assertEquals(

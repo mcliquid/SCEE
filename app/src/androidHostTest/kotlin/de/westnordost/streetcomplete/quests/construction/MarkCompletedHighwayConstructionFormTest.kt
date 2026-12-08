@@ -132,6 +132,20 @@ class MarkCompletedHighwayConstructionFormTest {
         "access" to "no", "psv" to "designated", "oneway" to "yes",
     )
 
+    private val osmWay851787155 = mapOf(
+        "access" to "no",
+        "bicycle" to "yes",
+        "construction" to "residential",
+        "foot" to "yes",
+        "highway" to "construction",
+        "motor_vehicle" to "no",
+        "name" to "Kaiserstraße",
+        "old_ref" to "B 32",
+        "smoothness" to "intermediate",
+        "surface" to "asphalt",
+        "temporary:access" to "no @ (2026 Apr 01 - 2027 Apr 01)",
+    )
+
     @Test fun `completed without access tags answers immediately without second step`() {
         show(mapOf("highway" to "construction", "construction" to "cycleway"))
         clickYes()
@@ -307,6 +321,35 @@ class MarkCompletedHighwayConstructionFormTest {
             compose.onNodeWithText("Show/edit tags").assertDoesNotExist()
             compose.onNodeWithText("Manage access\u2026").assertDoesNotExist()
         }
+    }
+
+    @Test fun `osm way 851787155 shows five access checkboxes all checked`() {
+        show(osmWay851787155)
+        clickYes()
+        assertTrue(actions.isEmpty())
+        for (key in listOf("access", "bicycle", "foot", "motor_vehicle", "temporary:access")) {
+            row(key).assertIsOn()
+        }
+        compose.onNodeWithText("no @ (2026 Apr 01 - 2027 Apr 01)").assertExists()
+    }
+
+    @Test fun `temporary and conditional access values are shown in full`() {
+        val accessConditional = "destination @ (Mo-Fr 08:00-17:00; except buses with residents permit AB-12345)"
+        val temporaryAccess = "no @ (2026 Apr 01 - 2027 Apr 01; school holidays off)"
+        show(mapOf(
+            "highway" to "construction",
+            "construction" to "residential",
+            "access:conditional" to accessConditional,
+            "temporary:access" to temporaryAccess,
+        ))
+        clickYes()
+        row("access:conditional").assertIsOn()
+        row("temporary:access").assertIsOn()
+        compose.onNodeWithText(accessConditional).assertExists()
+        compose.onNodeWithText(temporaryAccess).assertExists()
+        row("temporary:access").performScrollTo()
+        clickOk()
+        assertEquals(listOf<CompletedConstructionAnswer>(ConstructionState(true, emptyMap())), answers)
     }
 
     @Test fun `long access list scrolls and ok confirms review`() {

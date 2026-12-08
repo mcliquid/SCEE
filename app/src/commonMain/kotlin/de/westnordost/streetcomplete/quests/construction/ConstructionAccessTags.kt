@@ -12,6 +12,7 @@ import de.westnordost.streetcomplete.osm.accessKeys
  *   ([accessKeys]), plus `agricultural` and `forestry`
  * - optionally suffixed with any combination of `:lanes`, one direction (`:forward`, `:backward`,
  *   `:both_ways`) and `:conditional`, e.g. `motor_vehicle:forward:conditional`
+ * - the same keys with a single `temporary:` prefix at the start, e.g. `temporary:access:conditional`
  *
  * Deliberately not part of it (always kept as is): `oneway*` (incl. `oneway:bicycle`), `maxspeed*`,
  * physical or legal dimension limits (`maxweight`, `maxheight`, `maxwidth`, `maxlength`, ...),
@@ -22,10 +23,13 @@ import de.westnordost.streetcomplete.osm.accessKeys
 private val accessReviewModeKeys: Set<String> = accessKeys.toSet() + setOf("agricultural", "forestry")
 private val accessReviewDirections = setOf("forward", "backward", "both_ways")
 private val accessReviewSuffixes = accessReviewDirections + setOf("lanes", "conditional")
+private const val temporaryAccessPrefix = "temporary:"
 
 /** Whether the given [key] is an access tag that is reviewed when a road construction is completed */
 fun isConstructionAccessReviewKey(key: String): Boolean {
-    val parts = key.split(':')
+    val accessKey = key.removePrefix(temporaryAccessPrefix)
+    if (accessKey.isEmpty() || accessKey.startsWith(temporaryAccessPrefix)) return false
+    val parts = accessKey.split(':')
     if (parts.first() !in accessReviewModeKeys) return false
     val suffixes = parts.drop(1)
     return suffixes.all { it in accessReviewSuffixes }

@@ -411,11 +411,11 @@ fun MainScreen(
     }
 
     fun getOffset(position: LatLon): Offset? =
-        mapState.offsetInWindow(position, mapPositionInWindow, density)
+        mapState.viewport?.offsetInWindow(position, mapPositionInWindow, density)
 
     // the crosshair is at the map center, see Crosshair()
     fun getCrosshairPosition(): LatLon? =
-        mapState.positionAtCenter(DpPadding.Zero)
+        mapState.viewport?.positionAtCenter(DpPadding.Zero)?.toLatLon()
 
     fun getMetersPerDp(): Double? = mapState.metersPerDpAtCenterOrNull()
 
@@ -577,12 +577,11 @@ fun MainScreen(
 
     LaunchedEffect(headingProvider) {
         val request = HeadingRequest { minimumInterval = 33.milliseconds }
-        headingProvider.updates(request).collect { event ->
-            when (event) {
-                is HeadingEvent.Update ->
-                    heading = (event.measurement.bearing - Bearing.North).inDegrees.toFloat()
-                is HeadingEvent.Unavailable -> Unit
-                else -> Unit
+        headingProvider.updates(request).collect { headingEvent ->
+            heading = if (headingEvent is HeadingEvent.Update) {
+                (headingEvent.measurement.bearing - Bearing.North).inDegrees.toFloat()
+            } else {
+                null
             }
         }
     }

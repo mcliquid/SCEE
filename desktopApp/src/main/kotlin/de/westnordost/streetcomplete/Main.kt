@@ -39,7 +39,11 @@ fun main(args: Array<String>) {
     koin.get<CrashReportsUncaughtExceptionHandler>().install()
     // Keep the URI even if it arrives before the window and map are ready.
     val pendingUri = MutableStateFlow<String?>(null)
-    nucleusApplication(args, enableSingleInstance = true) {
+    nucleusApplication(
+        args = args,
+        initializeFileKit = false,
+        enableSingleInstance = true,
+    ) {
         // After Tao owns Dispatchers.Main — AutoSyncer in ApplicationInitializer must not start
         // before that or MapRuntime can pin the pre-loop fallback thread (#7312).
         DisposableEffect(Unit) {

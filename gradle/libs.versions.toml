@@ -18,7 +18,7 @@ kotlinxDatetime = "0.8.0"
 
 # Data and services
 koin = "4.2.2"
-kermit = "2.2.0"
+kermit = "2.2.1"
 multiplatformSettings = "1.3.0"
 sqlite = "2.7.1"
 ktor = "3.6.2"

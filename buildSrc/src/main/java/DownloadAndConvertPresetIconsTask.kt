@@ -4,8 +4,6 @@ import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.OutputFile
-import org.gradle.api.tasks.PathSensitive
-import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import java.net.URI
 
@@ -22,7 +20,6 @@ open class DownloadAndConvertPresetIconsTask : DefaultTask() {
     val revisionLockState: Property<String> = project.objects.property(String::class.java).convention("")
 
     @get:OutputFile
-    @get:PathSensitive(PathSensitivity.RELATIVE)
     val idEditorRevisionLockFile: RegularFileProperty = project.objects.fileProperty()
 
     @TaskAction fun run() {

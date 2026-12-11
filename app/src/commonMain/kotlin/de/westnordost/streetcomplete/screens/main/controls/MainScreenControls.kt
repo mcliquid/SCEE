@@ -90,6 +90,7 @@ fun MainScreenControls(
 
     // create button
     isCreateNodeEnabled: Boolean,
+    showPlacementCrosshair: Boolean = isCreateNodeEnabled,
     onClickCreate: () -> Unit,
 
     // undo button
@@ -120,7 +121,7 @@ fun MainScreenControls(
         Box(modifier
             .fillMaxSize()
         ) {
-            if (isCreateNodeEnabled) {
+            if (showPlacementCrosshair) {
                 Crosshair()
             }
 

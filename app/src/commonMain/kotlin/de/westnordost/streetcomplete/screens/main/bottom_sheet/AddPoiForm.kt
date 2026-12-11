@@ -64,6 +64,8 @@ internal fun nodeFromEditorChanges(
 fun AddPoiForm(
     feature: Feature,
     position: LatLon,
+    /** When non-null at confirm time, this position is saved; otherwise confirm is ignored. */
+    submitPosition: () -> LatLon? = { position },
     onAdd: (node: Node) -> Unit,
     onDismiss: () -> Unit,
     onSetMapMarkers: (Iterable<Marker>) -> Unit,
@@ -120,26 +122,28 @@ fun AddPoiForm(
             Pin(
                 iconPainter = painterResource(Res.drawable.ic_add_poi),
                 modifier = Modifier
-                    .align(Alignment.Center)
                     .padding(
                         Dimensions.getOpenQuestFormMapPadding(
                             LocalWindowInfo.current,
                             WindowInsets.safeDrawing.asPaddingValues(),
-                        )
+                        ),
                     )
+                    .align(Alignment.Center)
                     .animateFallDown(startDelay = 200.milliseconds)
             )
         val prefs: Preferences = koinInject()
         EditTagsForm(
             onConfirmed = {
-                answer = {
-                val node = nodeFromEditorChanges(existingVertex, feature.addTags, position, it)
-                val tags = node.tags
-                onAdd(node)
-                // existing vertex: tags contain unrelated existing tags, don't remember them for the feature
-                if (existingVertex == null && feature.addTags != tags && !node.isPlace())
-                    prefs.putString(Prefs.CREATE_NODE_LAST_TAGS_FOR_FEATURE + feature.id, Json.encodeToString(tags))
-                onDismiss() }
+                answer = save@{
+                    val savePosition = submitPosition() ?: return@save
+                    val node = nodeFromEditorChanges(existingVertex, feature.addTags, savePosition, it)
+                    val tags = node.tags
+                    onAdd(node)
+                    // existing vertex: tags contain unrelated existing tags, don't remember them for the feature
+                    if (existingVertex == null && feature.addTags != tags && !node.isPlace())
+                        prefs.putString(Prefs.CREATE_NODE_LAST_TAGS_FOR_FEATURE + feature.id, Json.encodeToString(tags))
+                    onDismiss()
+                }
             },
             onDismiss = onDismiss,
             originalElement = existingVertex ?: Node(0, position, feature.addTags),

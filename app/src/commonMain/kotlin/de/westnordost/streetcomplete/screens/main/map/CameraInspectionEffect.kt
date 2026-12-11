@@ -25,11 +25,14 @@ internal fun CameraInspectionEffect(
     position: Position?,
     tracks: MainMapTrackState,
     sheetPadding: DpPadding,
+    isAddPoiOpen: Boolean,
 ) {
-    LaunchedEffect(cameraState, sheet.selection, sheet.id, sheetPadding) {
+    LaunchedEffect(cameraState, sheet.selection, sheet.id, sheetPadding, isAddPoiOpen) {
         when (val selection = sheet.selection) {
             null -> {
-                cameraState.closeSheet(position?.toLatLon(), getTrackBearing(tracks.currentTrack))
+                if (shouldCloseCameraSheetOnNullBottomSheetSelection(isAddPoiOpen)) {
+                    cameraState.closeSheet(position?.toLatLon(), getTrackBearing(tracks.currentTrack))
+                }
             }
             is MainSheetSelection.EditHistory -> {
                 cameraState.openSheet()

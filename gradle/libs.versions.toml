@@ -1,12 +1,12 @@
 [versions]
 
 # Build plugins
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 agp = "9.5.3"
 compose = "1.13.0"
 buildkonfig = "0.24.1"
 # Keep compatible with Kotlin: https://mokkery.dev/docs/Setup/#compatibility
-mokkery = "3.6.0"
+mokkery = "3.7.0"
 nucleus = "3.0.4"
 
 # Kotlin

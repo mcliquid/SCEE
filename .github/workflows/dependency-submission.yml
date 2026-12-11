@@ -61,7 +61,7 @@ jobs:
           ./third_party/osmfeatures/publish-to-maven-local.sh
 
       - name: Generate and submit dependency graph
-        uses: gradle/actions/dependency-submission@v6.4.1
+        uses: gradle/actions/dependency-submission@v6.5.0
         with:
           dependency-graph: generate-and-submit
           additional-arguments: --no-configuration-cache
@@ -93,7 +93,7 @@ jobs:
           ./third_party/osmfeatures/publish-to-maven-local.sh
 
       - name: Generate and upload dependency graph
-        uses: gradle/actions/dependency-submission@v6.4.1
+        uses: gradle/actions/dependency-submission@v6.5.0
         with:
           dependency-graph: generate-and-upload
           additional-arguments: --no-configuration-cache

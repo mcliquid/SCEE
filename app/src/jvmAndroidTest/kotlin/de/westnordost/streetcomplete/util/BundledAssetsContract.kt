@@ -14,8 +14,8 @@ abstract class BundledAssetsContract {
         // SHA-256 of LF content (CR stripped); updated when brewerySuggestions.txt changes (e.g. #19).
         "brewery/brewerySuggestions.txt" to "cbea0f6dbd0238a8d74deaa5354b9fca5d44cc846dbf0d672a56d93eccc4ea0d",
         "cuisine/cuisineSuggestions.txt" to "1bcbdef9985e5b5713b456abc656a15e7a786a3b68311555f44d053bd91690f1",
-        "tag_editor/keySuggestionsForFeature.json" to "4859073c5e0d82f3360b905a872a1230d421ce4c9ad48e737c47aa84b9f4b0fb",
-        "tag_editor/valueSuggestionsByKey.json" to "3744610492e8ad829ad0647f9aed0e5cd19b1eebd41c2eea01e7b8661a378d4b",
+        "tag_editor/keySuggestionsForFeature.json" to "cb20c58f381b1dd3987c13256e0b4cbbd94436b885fb91973c3ad22e15032bad",
+        "tag_editor/valueSuggestionsByKey.json" to "ba67d96e640f3bde965565a9367e40a54c4dadd9b227f549beee022a9e896fbc",
         "tree/osmGenus.txt" to "364ecbf5a506cefd8467a875e6d36a061274572c8109338800468fd96038ed6f",
         "tree/osmSpecies.txt" to "3b6d7ba840860eefb74afd45556c9c3f5874eee78d9ef323f847dbc2d2a61543",
         "tree/otherDataGenus.txt" to "11b706f0c078373ea5ba57c8f0702794d6ca696e2e214349574d1b8bc0264403",

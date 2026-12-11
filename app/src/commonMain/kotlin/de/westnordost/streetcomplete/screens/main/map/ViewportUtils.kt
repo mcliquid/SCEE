@@ -3,6 +3,7 @@ package de.westnordost.streetcomplete.screens.main.map
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import de.westnordost.streetcomplete.data.osm.mapdata.LatLon
@@ -11,13 +12,17 @@ import org.maplibre.compose.camera.Viewport
 import org.maplibre.compose.util.DpPadding
 import org.maplibre.spatialk.geojson.Position
 
+/** Screen location of the geographic point at the center of the visible map inside [padding]. */
+internal fun crosshairScreenOffset(mapWidth: Dp, mapHeight: Dp, padding: DpPadding): DpOffset =
+    DpOffset(
+        padding.left + (mapWidth - padding.left - padding.right) / 2,
+        padding.top + (mapHeight - padding.top - padding.bottom) / 2,
+    )
+
 /** The position shown at the center of the map area inside the given [padding], e.g. where the
  *  crosshair is drawn while a form is open. Null if the map has no size yet. */
 fun Viewport.positionAtCenter(padding: DpPadding): Position? =
-    positionFromScreenLocation(DpOffset(
-        padding.left + (size.width - padding.left - padding.right) / 2,
-        padding.top + (size.height - padding.top - padding.bottom) / 2,
-    ))
+    positionFromScreenLocation(crosshairScreenOffset(size.width, size.height, padding))
 
 fun PaddingValues.toDpPadding(layoutDirection: LayoutDirection) = DpPadding(
     left = calculateLeftPadding(layoutDirection),

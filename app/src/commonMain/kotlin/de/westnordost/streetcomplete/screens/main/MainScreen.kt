@@ -413,9 +413,8 @@ fun MainScreen(
     fun getOffset(position: LatLon): Offset? =
         mapState.viewport?.offsetInWindow(position, mapPositionInWindow, density)
 
-    // the crosshair is at the map center, see Crosshair()
     fun getCrosshairPosition(): LatLon? =
-        mapState.viewport?.positionAtCenter(DpPadding.Zero)?.toLatLon()
+        mapState.viewport?.positionAtCenter(sheetPadding)?.toLatLon()
 
     fun getMetersPerDp(): Double? = mapState.metersPerDpAtCenterOrNull()
 

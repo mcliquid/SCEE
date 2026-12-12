@@ -32,6 +32,8 @@ import de.westnordost.streetcomplete.ui.common.NonPredictiveBackHandler
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
@@ -67,6 +69,7 @@ import de.westnordost.streetcomplete.ui.common.dialogs.ConfirmDiscardDialog
 import de.westnordost.streetcomplete.ui.common.quest.LocalElement
 import de.westnordost.streetcomplete.ui.common.quest.LocalIsTagEditor
 import de.westnordost.streetcomplete.ui.common.quest.LocalQuestType
+import de.westnordost.streetcomplete.ui.ktx.tryOpenUri
 import de.westnordost.streetcomplete.util.countryboundaries.CountryBoundaries
 import de.westnordost.streetcomplete.util.ktx.copy
 import de.westnordost.streetcomplete.util.ktx.nowAsEpochMilliseconds
@@ -82,6 +85,7 @@ import org.jetbrains.compose.resources.stringResource
 import de.westnordost.streetcomplete.util.readBundledText
 import kotlinx.coroutines.runBlocking
 import org.koin.compose.koinInject
+import java.net.URLEncoder
 import java.text.DateFormat
 import java.util.Date
 import kotlin.time.Duration.Companion.milliseconds
@@ -108,6 +112,11 @@ fun EditTagsForm(
     val questElement = remember(updatedTags) { originalElement.copy(tags = updatedTags, timestampEdited = nowAsEpochMilliseconds()) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var shownQuest by remember { mutableStateOf<OsmQuest?>(null) }
+    // last-focused tag row; index + key must still match after list edits (delete, restore, …)
+    var focusedTagRow by rememberSaveable(originalElement.type.name, originalElement.id) { mutableStateOf<Int?>(null) }
+    var focusedTagKeyAtRow by rememberSaveable(originalElement.type.name, originalElement.id) { mutableStateOf<String?>(null) }
+    val wikiActionDescription = stringResource(Res.string.tag_editor_open_osm_wiki)
+    val uriHandler = LocalUriHandler.current
 
     fun dismiss() {
         if (updatedTags != initialTags) {
@@ -147,7 +156,7 @@ fun EditTagsForm(
                             }
                         }
                     }
-                    updatedTags.forEach { (k, v) ->
+                    updatedTags.entries.forEachIndexed { index, (k, v) ->
                         // todo: width is weird, why is 0.4 and 0.8 necessary to have almost equal widths? this has weird effect on AutoCompleteTextField dropdown
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -180,6 +189,12 @@ fun EditTagsForm(
                             LaunchedEffect(Unit) {
                                 if (k.isEmpty() && v.isEmpty()) keyFocusRequester.requestFocus()
                             }
+                            val trackFocus = Modifier.onFocusChanged {
+                                if (it.hasFocus) {
+                                    focusedTagRow = index
+                                    focusedTagKeyAtRow = key.text
+                                }
+                            }
                             AutoCompleteTextField(
                                 value = key,
                                 onValueChange = {
@@ -190,7 +205,7 @@ fun EditTagsForm(
                                     key = it
                                     updatedTags = mapOf(*entries.toTypedArray())
                                 },
-                                modifier = Modifier.fillMaxWidth(0.4f).focusRequester(keyFocusRequester),
+                                modifier = Modifier.fillMaxWidth(0.4f).then(trackFocus).focusRequester(keyFocusRequester),
                                 suggestions = keySuggestions,
                                 startExpanded = true,
                                 onSelectedSuggestion = { valueFocusRequester.requestFocus() },
@@ -206,7 +221,7 @@ fun EditTagsForm(
                                     value = it
                                     updatedTags = m
                                 },
-                                modifier = Modifier.fillMaxWidth(0.8f).focusRequester(valueFocusRequester),
+                                modifier = Modifier.fillMaxWidth(0.8f).then(trackFocus).focusRequester(valueFocusRequester),
                                 suggestions = valueSuggestions,
                                 startExpanded = true,
                                 singleLine = true,
@@ -254,6 +269,28 @@ fun EditTagsForm(
                             { updatedTags += emptyEntry },
                             Modifier.size(56.dp)
                         ) { Icon(painterResource(Res.drawable.ic_add_24), "add tag") }
+                        // wiki documentation for the focused tag, using its current (unsaved) key and value
+                        val focusedTag = focusedTagRow?.let { row ->
+                            updatedTags.entries.elementAtOrNull(row)
+                                ?.takeIf { it.key == focusedTagKeyAtRow }
+                        }
+                        IconButton(
+                            onClick = {
+                                focusedTag?.let {
+                                    readSuggestions()
+                                    uriHandler.tryOpenUri(osmWikiUrl(it.key, it.value))
+                                }
+                            },
+                            modifier = Modifier
+                                .size(56.dp)
+                                .semantics { contentDescription = wikiActionDescription },
+                            enabled = focusedTag != null && focusedTag.key.isNotBlank(),
+                        ) {
+                            Icon(
+                                painterResource(Res.drawable.ic_open_in_browser_24),
+                                contentDescription = null,
+                            )
+                        }
                         if (originalElement.id == 0L) {
                             val previousTagsForFeature: Map<String, String>? = try { featureDictionary
                                 .getByTags(
@@ -355,6 +392,22 @@ fun <T> TagEditorQuestFormContainer(
 }
 
 private val emptyEntry = "" to ""
+
+/** OSM wiki page for a tag: the Tag: page if [value] is a known value of [key] in the bundled
+ *  value suggestions, otherwise the Key: page (e.g. for empty or free values like name=…) */
+internal fun osmWikiUrl(
+    key: String,
+    value: String,
+    knownValues: Collection<String>? = valueSuggestionsByKey[key.trim()],
+): String {
+    val k = key.trim()
+    val v = value.trim()
+    val page = if (v.isNotEmpty() && knownValues?.contains(v) == true) "Tag:" + encodeWikiTitle("$k=$v") else "Key:" + encodeWikiTitle(k)
+    return "https://wiki.openstreetmap.org/wiki/$page"
+}
+
+// MediaWiki titles use '_' for spaces; URLEncoder encodes a literal '+' as %2B
+private fun encodeWikiTitle(title: String): String = URLEncoder.encode(title, "UTF-8").replace("+", "_")
 
 /** Tags as confirmed in the tag editor: blank rows dropped, keys and values trimmed */
 internal fun normalizeEditedTags(editedTags: Map<String, String>): Map<String, String> =

@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           files=$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[].filename')
-          if grep -Eq '^(gradle/libs\.versions\.toml|gradle/wrapper/.*|gradle\.properties|settings\.gradle\.kts|(.*/)?build\.gradle\.kts|buildSrc/.*|third_party/osmfeatures/.*|\.github/workflows/dependency-submission.*\.yml)$' <<<"${files}"; then
+          if grep -Eq '^(gradle/libs\.versions\.toml|gradle/wrapper/.*|gradle\.properties|settings\.gradle\.kts|(.*/)?build\.gradle\.kts|buildSrc/.*|\.github/workflows/dependency-submission.*\.yml)$' <<<"${files}"; then
             echo "needs_snapshot=true" >> "$GITHUB_OUTPUT"
           else
             echo "needs_snapshot=false" >> "$GITHUB_OUTPUT"

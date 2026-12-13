@@ -32,6 +32,7 @@ fun FeatureDictionary.getThingOrDisusedThing(
             names = listOf(unknownThingString),
             icon = "preset_maki_marker_stroked",
             tags = element.tags,
+            alternateTags = listOf(),
             geometry = GeometryType.entries.toList()
         )
     } else {

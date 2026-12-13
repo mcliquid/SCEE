@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
 import de.westnordost.osmfeatures.FeatureDictionary
 import de.westnordost.streetcomplete.Prefs
 import de.westnordost.streetcomplete.data.meta.CountryInfo
-import de.westnordost.streetcomplete.data.meta.CountryInfos
+import de.westnordost.streetcomplete.data.meta.rememberCountryInfo
 import de.westnordost.streetcomplete.data.meta.get
 import de.westnordost.streetcomplete.data.osm.edits.MapDataWithEditsSource
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapChanges
@@ -104,10 +104,8 @@ fun EditTagsForm(
     val featureDictionary: FeatureDictionary = koinInject()
     val prefs: Preferences = koinInject()
     val osmQuestController: OsmQuestController = koinInject()
-    val countryBoundaries: CountryBoundaries = koinInject()
-    val countryInfos: CountryInfos = koinInject()
     val geometry = mapDataSource.getGeometry(originalElement.type, originalElement.id) ?: ElementPointGeometry((originalElement as Node).position)
-    val countryInfo = remember { countryInfos.get(countryBoundaries, geometry.center) }
+    val countryInfo = rememberCountryInfo(geometry.center)
     var updatedTags by rememberSaveable { mutableStateOf<Map<String, String>>(initialTags.toSortedMap()) }
     val questElement = remember(updatedTags) { originalElement.copy(tags = updatedTags, timestampEdited = nowAsEpochMilliseconds()) }
     var confirmDiscard by remember { mutableStateOf(false) }

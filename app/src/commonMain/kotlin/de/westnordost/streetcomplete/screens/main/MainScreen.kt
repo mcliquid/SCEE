@@ -147,8 +147,10 @@ import org.jetbrains.compose.resources.stringResource
 import de.westnordost.osmfeatures.GeometryType
 import de.westnordost.streetcomplete.data.meta.CountryInfos
 import de.westnordost.streetcomplete.data.meta.get
-import de.westnordost.streetcomplete.osm.places.POPULAR_PLACE_FEATURE_IDS
 import de.westnordost.streetcomplete.util.countryboundaries.CountryBoundaries
+import org.koin.core.qualifier.named
+import de.westnordost.streetcomplete.data.meta.get
+import de.westnordost.streetcomplete.osm.places.POPULAR_PLACE_FEATURE_IDS
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -1027,8 +1029,11 @@ fun MainScreen(
         val featureDictionary: FeatureDictionary = koinInject()
         val countryBoundaries: CountryBoundaries = koinInject()
         val countryInfos: CountryInfos = koinInject()
+        val nsiRegionBoundaries: CountryBoundaries? = koinInject(named("NsiRegionBoundaries"))
         val countryInfo = remember(lastMapLongClick) {
-            lastMapLongClick?.position?.let { countryInfos.get(countryBoundaries, it) }
+            lastMapLongClick?.position?.let {
+                countryInfos.get(countryBoundaries, it, nsiRegionBoundaries)
+            }
         }
         val defaultFeatureIds = recentFeatureIds(
             prefs, Prefs.CREATE_POI_RECENT_FEATURE_IDS, POPULAR_PLACE_FEATURE_IDS, exclude = setOf("shop")
@@ -1043,7 +1048,7 @@ fun MainScreen(
             },
             featureDictionary = featureDictionary,
             geometryType = GeometryType.POINT,
-            countryCode = countryInfo?.countryOrSubdivisionCode,
+            countryCode = countryInfo?.osmFeaturesCountryCode,
             officialLanguages = countryInfo?.officialLanguages.orEmpty(),
             codesOfDefaultFeatures = defaultFeatureIds.reversed(),
             showKeyboardInitially = prefs.getBoolean(Prefs.CREATE_NODE_SHOW_KEYBOARD, true),

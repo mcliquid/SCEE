@@ -63,7 +63,7 @@ import kotlin.time.Duration.Companion.milliseconds
                 featureDictionary.getById(
                     id = featureId,
                     languages = getLanguagesForFeatureDictionary(),
-                    country = countryInfo.countryOrSubdivisionCode,
+                    country = countryInfo.osmFeaturesCountryCode,
                 )
             }
     }
@@ -82,7 +82,7 @@ import kotlin.time.Duration.Companion.milliseconds
                 disusedString = disusedString,
                 unknownPlaceString = unknownPlaceString,
                 element = element,
-                country = countryInfo.countryOrSubdivisionCode
+                country = countryInfo.osmFeaturesCountryCode
             )
         }
     }
@@ -193,7 +193,7 @@ import kotlin.time.Duration.Companion.milliseconds
         otherAnswers = { listOfNotNull(
             if (element != null && originalFeature?.isDisusedPlace() == false) {
                 AnswerItem(stringResource(Res.string.quest_shop_gone_vacant_answer))  {
-                    val vacantShop = featureDictionary.getPlaceAsDisused(element, country = countryInfo.countryOrSubdivisionCode)
+                    val vacantShop = featureDictionary.getPlaceAsDisused(element, country = countryInfo.osmFeaturesCountryCode)
                     onSelectedFeature(vacantShop)
                 }
             } else {
@@ -229,7 +229,7 @@ import kotlin.time.Duration.Companion.milliseconds
                 if (it.isNotEmpty()) isNoName = false
             },
             element = element,
-            countryCode = countryInfo.countryOrSubdivisionCode,
+            countryCode = countryInfo.osmFeaturesCountryCode,
             officialLanguages = countryInfo.officialLanguages,
             featureDictionary = featureDictionary,
         )

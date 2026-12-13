@@ -62,6 +62,15 @@ val androidModule = module {
         }
     }
 
+    single<String?>(named("NsiSupplementalRegionsGeoJson")) {
+        try {
+            androidContext().assets.open(COMPOSE_FILES_DIR + "/nsi-supplemental-regions.geojson")
+                .bufferedReader().use { it.readText() }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     single<FeatureDictionary> {
         FeatureDictionary.create(
             assetManager = androidContext().assets,

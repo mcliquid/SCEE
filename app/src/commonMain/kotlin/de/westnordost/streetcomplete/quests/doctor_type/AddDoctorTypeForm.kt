@@ -32,7 +32,7 @@ fun AddDoctorTypeForm(
     FeaturesSelectionQuestForm(
         on = on,
         geometryType = element.geometryType,
-        countryCode = countryInfo.countryOrSubdivisionCode,
+        countryCode = countryInfo.osmFeaturesCountryCode,
         officialLanguages = countryInfo.officialLanguages,
         filterFn = { (it.tags["amenity"] == "doctors" && it.tags["healthcare:speciality"] != null) },
         codesOfDefaultFeatures = POPULAR_DOCTORS_FEATURE_IDS

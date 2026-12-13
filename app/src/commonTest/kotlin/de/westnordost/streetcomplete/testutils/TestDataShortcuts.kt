@@ -130,6 +130,7 @@ fun edit(
 fun feature(
     id: String = "id",
     tags: Map<String, String> = mapOf(),
+    alternateTags: List<Map<String, String>> = listOf(),
     geometry: List<GeometryType> = listOf(GeometryType.POINT),
     icon: String? = null,
     imageURL: String? = null,
@@ -147,7 +148,7 @@ fun feature(
     addTagKeys: Set<String> = tagKeys,
     removeTagKeys: Set<String> = addTagKeys
 ): Feature = BaseFeature(
-    id, tags, geometry, icon, imageURL, names, terms, includeCountryCodes, excludeCountryCodes,
+    id, tags, alternateTags, geometry, icon, imageURL, names, terms, includeCountryCodes, excludeCountryCodes,
     isSearchable, matchScore, isSuggestion, addTags, removeTags, preserveTags, tagKeys, addTagKeys,
     removeTagKeys
 )

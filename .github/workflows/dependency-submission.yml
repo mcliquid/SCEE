@@ -24,7 +24,6 @@ on:
       - "settings.gradle.kts"
       - "**/build.gradle.kts"
       - "buildSrc/**"
-      - "third_party/osmfeatures/**"
       - ".github/workflows/dependency-submission*.yml"
   workflow_dispatch:
 
@@ -54,12 +53,6 @@ jobs:
           java-version: "25"
           distribution: "temurin"
 
-      - name: Publish pinned osmfeatures to mavenLocal
-        run: |
-          set -euo pipefail
-          chmod +x third_party/osmfeatures/publish-to-maven-local.sh
-          ./third_party/osmfeatures/publish-to-maven-local.sh
-
       - name: Generate and submit dependency graph
         uses: gradle/actions/dependency-submission@v6.5.0
         with:
@@ -85,12 +78,6 @@ jobs:
         with:
           java-version: "25"
           distribution: "temurin"
-
-      - name: Publish pinned osmfeatures to mavenLocal
-        run: |
-          set -euo pipefail
-          chmod +x third_party/osmfeatures/publish-to-maven-local.sh
-          ./third_party/osmfeatures/publish-to-maven-local.sh
 
       - name: Generate and upload dependency graph
         uses: gradle/actions/dependency-submission@v6.5.0

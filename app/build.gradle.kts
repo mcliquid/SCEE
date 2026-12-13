@@ -373,6 +373,7 @@ dependencies {
 // run tests in a fixed time zone so that results don't depend on the host's time zone
 tasks.withType<Test>().configureEach {
     systemProperty("user.timezone", "UTC")
+    systemProperty("scee.project.root", rootProject.projectDir.absolutePath)
 }
 tasks.withType<KotlinNativeSimulatorTest>().configureEach {
     // simctl passes SIMCTL_CHILD_-prefixed variables on to the simulated process
@@ -434,17 +435,23 @@ tasks.register<UpdatePresetsTask>("updatePresets") {
     targetDir = projectDir.resolve("src/commonMain/composeResources/files/osmfeatures/default")
 }
 
+tasks.register<UpdateNsiRegionBoundariesTask>("updateNsiRegionBoundaries") {
+    group = "streetcomplete"
+    version = nsiVersion
+    targetFile = projectDir.resolve("src/commonMain/composeResources/files/nsi-supplemental-regions.geojson")
+    manifestFile = layout.buildDirectory.file("nsi-region-boundary-ids.txt").get().asFile
+}
+
 tasks.register<UpdateNsiPresetsTask>("updateNsiPresets") {
     group = "streetcomplete"
     version = nsiVersion
     targetDir = projectDir.resolve("src/commonMain/composeResources/files/osmfeatures/brands")
+    dependsOn("updateNsiRegionBoundaries")
 }
 
-// tasks.register<DownloadBrandLogosTask>("downloadBrandLogos") {
-//     group = "streetcomplete"
-//     version = nsiVersion
-//     targetDir = projectDir.resolve("src/commonMain/composeResources/files/osmfeatures/brands")
-// }
+tasks.register<RegenerateNsiGeoAssetsTask>("regenerateNsiGeoAssets") {
+    group = "streetcomplete"
+}
 
 tasks.register<DownloadAndConvertPresetIconsTask>("downloadAndConvertPresetIcons") {
     group = "streetcomplete"

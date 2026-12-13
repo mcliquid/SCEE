@@ -36,6 +36,7 @@ fun FeatureDictionary.getPlaceOrDisusedPlace(
             names = listOf(unknownPlaceString),
             icon = "maki-shop",
             tags = element.tags,
+            alternateTags = listOf(),
             geometry = GeometryType.entries.toList()
         )
     } else {

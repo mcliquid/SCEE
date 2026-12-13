@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import de.westnordost.streetcomplete.data.meta.CountryInfos
+import de.westnordost.streetcomplete.data.meta.rememberCountryInfo
 import de.westnordost.streetcomplete.data.meta.get
 import de.westnordost.streetcomplete.data.osm.edits.ElementEditAction
 import de.westnordost.streetcomplete.data.osm.edits.move.MoveNodeAction
@@ -47,7 +47,6 @@ import de.westnordost.streetcomplete.ui.common.quest.Marker
 import de.westnordost.streetcomplete.ui.common.quest.OnMap
 import de.westnordost.streetcomplete.ui.util.ReplaceBottomSheetTransitionSpec
 import de.westnordost.streetcomplete.ui.util.rememberSerializable
-import de.westnordost.streetcomplete.util.countryboundaries.CountryBoundaries
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
 
@@ -79,11 +78,9 @@ fun OverlayFormContainer(
     onSetOverlayVisible: (Boolean) -> Unit = {},
     lastMapClick: MapClick?,
     modifier: Modifier = Modifier,
-    countryBoundaries: CountryBoundaries = koinInject(),
-    countryInfos: CountryInfos = koinInject(),
 ) {
     val geometry = geometry ?: ElementPointGeometry(mapPosition)
-    val countryInfo = remember { countryInfos.get(countryBoundaries, geometry.center) }
+    val countryInfo = rememberCountryInfo(geometry.center)
     var state by rememberSerializable { mutableStateOf<OverlayFormState>(OverlayFormState.Overlay) }
     var relatedElement by rememberSerializable { mutableStateOf<Element?>(null) }
     var showAccessManager by remember { mutableStateOf(false) }

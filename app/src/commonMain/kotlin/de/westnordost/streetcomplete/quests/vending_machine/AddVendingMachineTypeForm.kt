@@ -30,7 +30,7 @@ fun AddVendingMachineTypeForm(
     FeaturesSelectionQuestForm(
         on = on,
         geometryType = element.geometryType,
-        countryCode = countryInfo.countryOrSubdivisionCode,
+        countryCode = countryInfo.osmFeaturesCountryCode,
         officialLanguages = countryInfo.officialLanguages,
         filterFn = { (it.tags["amenity"] == "vending_machine" && it.tags["vending"] != null) },
         codesOfDefaultFeatures = POPULAR_VENDING_MACHINE_FEATURE_IDS

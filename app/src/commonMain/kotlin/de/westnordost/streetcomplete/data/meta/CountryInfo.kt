@@ -84,7 +84,9 @@ data class IncompleteCountryInfo(
 data class CountryInfo(
     /** e.g. US-AL */
     val countryOrSubdivisionCode: String?,
-    private val infos: List<IncompleteCountryInfo>
+    private val infos: List<IncompleteCountryInfo>,
+    /** Region code for osmfeatures / NSI brand shards; may use NSI-only subdivisions (e.g. DE-HE). */
+    val osmFeaturesCountryCode: String? = countryOrSubdivisionCode,
 ) {
     /** e.g. US */
     val countryCode: String? = countryOrSubdivisionCode?.substringBefore('-')
@@ -212,4 +214,8 @@ data class CountryInfo(
             val preferredLocale = locales.find { it.language == Locale.current.language }
             return preferredLocale ?: locales.first()
         }
+
+    internal fun withOsmFeaturesCountryCode(code: String): CountryInfo =
+        if (code == countryOrSubdivisionCode || code == osmFeaturesCountryCode) this
+        else CountryInfo(countryOrSubdivisionCode, infos, code)
 }

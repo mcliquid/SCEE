@@ -29,6 +29,7 @@ import de.westnordost.streetcomplete.util.sound.IosSoundEffectPlayer
 import de.westnordost.streetcomplete.util.sound.SoundEffectPlayer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.io.buffered
+import kotlinx.io.readString
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import org.koin.core.qualifier.named
@@ -60,6 +61,15 @@ val iosModule = module {
         val file = Path(COMPOSE_FILES_DIR + "/boundaries.ser")
         val source = SystemFileSystem.source(file).buffered()
         de.westnordost.countryboundaries.CountryBoundaries.deserializeFrom(source)
+    }
+
+    single<String?>(named("NsiSupplementalRegionsGeoJson")) {
+        try {
+            val file = Path(COMPOSE_FILES_DIR + "/nsi-supplemental-regions.geojson")
+            SystemFileSystem.source(file).buffered().use { it.readString() }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     single<FeatureDictionary> {

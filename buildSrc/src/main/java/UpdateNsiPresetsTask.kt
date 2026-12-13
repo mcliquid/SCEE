@@ -37,6 +37,24 @@ import kotlin.system.exitProcess
  *  that it really slows down startup time. Many brand presets do not actually need to be loaded at
  *  all because they exist only in select countries and the user will only be editing usually in one
  *  country per session anyways. */
+private fun loadBoundaryIds(path: String): List<String> =
+    SystemFileSystem.source(Path(path)).buffered().use { source ->
+        @Suppress("UNCHECKED_CAST")
+        val geometrySizes = CountryBoundaries::class.java
+            .getDeclaredMethod("getGeometrySizes\$library")
+            .invoke(CountryBoundaries.deserializeFrom(source)) as Map<String, Double>
+        geometrySizes.keys.toList()
+    }
+
+private fun loadSupplementalRegionIdsIfExists(path: String): List<String> {
+    val file = File(path)
+    if (!file.isFile) {
+        println("NSI supplemental regions not found at $path — run updateNsiRegionBoundaries first")
+        return emptyList()
+    }
+    return NsiRegionGeometry.readSupplementalRegionIds(path)
+}
+
 open class UpdateNsiPresetsTask : DefaultTask() {
     @get:OutputDirectory lateinit var targetDir: File
     @get:Input lateinit var version: String
@@ -44,112 +62,115 @@ open class UpdateNsiPresetsTask : DefaultTask() {
     @OptIn(ExperimentalSerializationApi::class)
     @TaskAction
     fun run() {
-        // create / clear target directory
-        targetDir.mkdirs()
-        targetDir.listFiles()?.forEach { it.delete() }
+        val repoRoot = project.rootProject.projectDir
+        updateNsiBrandPresets(
+            targetDir = targetDir,
+            version = version,
+            boundariesSer = repoRoot.resolve("app/src/commonMain/composeResources/files/boundaries.ser"),
+            nsiSupplementalRegionsGeoJson =
+                repoRoot.resolve("app/src/commonMain/composeResources/files/nsi-supplemental-regions.geojson"),
+        )
+    }
+}
 
-        val boundariesPath = "app/src/commonMain/composeResources/files/boundaries.ser"
-        val supportedCountryIds = SystemFileSystem.source(Path(boundariesPath)).buffered().use { source ->
-            @Suppress("UNCHECKED_CAST")
-            val geometrySizes = CountryBoundaries::class.java
-                .getDeclaredMethod("getGeometrySizes\$library")
-                .invoke(CountryBoundaries.deserializeFrom(source)) as Map<String, Double>
-            geometrySizes.keys.toList()
-        }.sorted()
-        val supportedCountryRegex = Regex("(" + supportedCountryIds.joinToString("|") + ")" + "(\\.geojson)?", RegexOption.IGNORE_CASE)
+@OptIn(ExperimentalSerializationApi::class)
+fun updateNsiBrandPresets(
+    targetDir: File,
+    version: String,
+    boundariesSer: File,
+    nsiSupplementalRegionsGeoJson: File,
+) {
+    targetDir.mkdirs()
+    targetDir.listFiles()?.forEach { it.delete() }
 
-        val json = Json { ignoreUnknownKeys = true }
+    val supportedCountryIds = (
+        loadBoundaryIds(boundariesSer.path) +
+            loadSupplementalRegionIdsIfExists(nsiSupplementalRegionsGeoJson.path)
+        ).distinct().sorted()
+    val supportedCountryRegex = Regex(
+        "(" + supportedCountryIds.joinToString("|") + ")" + "(\\.geojson)?",
+        RegexOption.IGNORE_CASE,
+    )
 
-        val treesUrl = URI("https://cdn.jsdelivr.net/npm/name-suggestion-index@$version/dist/json/trees.json").toURL()
-        File(targetDir, "trees.json").writeText(treesUrl.readText())
+    val json = Json { ignoreUnknownKeys = true }
 
-        val dissolvedUrl = URI("https://cdn.jsdelivr.net/npm/name-suggestion-index@$version/dist/wikidata/dissolved.json").toURL()
-        File(targetDir, "dissolved.json").writeText(dissolvedUrl.readText())
+    val treesUrl = URI("https://cdn.jsdelivr.net/npm/name-suggestion-index@$version/dist/json/trees.json").toURL()
+    File(targetDir, "trees.json").writeText(treesUrl.readText())
 
-        val presetsUrl = URI("https://cdn.jsdelivr.net/npm/name-suggestion-index@$version/dist/json/nsi.min.json").toURL()
-        val nsiJson = json.decodeFromStream<NsiJson>(presetsUrl.openStream().buffered())
+    val dissolvedUrl =
+        URI("https://cdn.jsdelivr.net/npm/name-suggestion-index@$version/dist/wikidata/dissolved.json").toURL()
+    File(targetDir, "dissolved.json").writeText(dissolvedUrl.readText())
 
-        val unsupportedRegions = HashMap<String, Int>()
+    val presetsUrl = URI("https://cdn.jsdelivr.net/npm/name-suggestion-index@$version/dist/json/nsi.min.json").toURL()
+    val nsiJson = json.decodeFromStream<NsiJson>(presetsUrl.openStream().buffered())
 
-        // remove items with locationSets that cannot be parsed by osmfeatures library
-        for (category in nsiJson.nsi.values) {
-            category.items.retainAll { item ->
-                val includes = item.locationSet?.include
-                val excludes = item.locationSet?.exclude
+    val unsupportedRegions = HashMap<String, Int>()
 
-                // remove unsupported includes. This ensures that presets that are *also* shown in
-                // unsupported regions are at least shown in those that are supported (see #6267).
-                // But only if then at least one include is left (because no includes would mean
-                // "available everywhere").
-                if (includes != null) {
-                    val validIncludes = includes.filter { it.isSupported(supportedCountryRegex) }
-                    if (validIncludes != includes && validIncludes.isNotEmpty()) {
-                        includes.clear()
-                        includes.addAll(validIncludes)
-                    }
-                }
-                // remove unnecessary location sets
-                if (includes != null && (includes.singleOrNull() as? NsiLocationSetEntry.Code)?.code == "001") {
-                    item.locationSet?.include = null
-                }
-                if (item.locationSet?.include.isNullOrEmpty() && item.locationSet?.exclude.isNullOrEmpty()) {
-                    item.locationSet = null
-                }
+    for (category in nsiJson.nsi.values) {
+        category.items.retainAll { item ->
+            val includes = item.locationSet?.include
+            val excludes = item.locationSet?.exclude
 
-                // ALL (remaining) includes and excludes must be parsable. E.g. a preset that should
-                // be available in all of USA except in a 50km radius around Whateverdale should be
-                // excluded completely, as the alternative would be to also show it in Whateverdale
-                // and that would be a problem (cause there is usually good reason why it was
-                // excluded)
-                for (includeOrExclude in (includes.orEmpty() + excludes.orEmpty())) {
-                    if (!includeOrExclude.isSupported(supportedCountryRegex)) {
-                        val unsupported = when (includeOrExclude) {
-                            is NsiLocationSetEntry.Circle -> "CIRCLE"
-                            is NsiLocationSetEntry.Code -> includeOrExclude.code
-                        }
-                        unsupportedRegions[unsupported] = (unsupportedRegions[unsupported] ?: 0) + 1
-                        return@retainAll false
-                    }
-                }
-                return@retainAll true
-            }
-        }
-
-        for ((unsupported, count) in unsupportedRegions.toList().sortedByDescending { it.second }) {
-            println("Dropped $count presets because $unsupported is not supported")
-        }
-
-        println("Retained ${nsiJson.nsi.values.flatMap { it.items }.count()} presets")
-
-        // Sort into separate files by the countries the items are available in
-        // file name to map of path to category (that contains the items)
-        val byFile = HashMap<String, HashMap<String, NsiCategory>>()
-        for (category in nsiJson.nsi.values) {
-            for (item in category.items) {
-                val includes = item.locationSet?.include
-                val isWorldwideOrRegion = includes.isNullOrEmpty() || includes.any {
-                    it is NsiLocationSetEntry.Code && UN_M49_REGEX.matches(it.code)
-                }
-                val fileNames = if (isWorldwideOrRegion) {
-                    listOf("nsi.json")
-                } else {
-                    includes.filterIsInstance<NsiLocationSetEntry.Code>().map {
-                        "nsi-" + it.code.removeSuffix(".geojson").uppercase() + ".json"
-                    }
-                }
-                for (fileName in fileNames) {
-                    val categories = byFile.getOrPut(fileName) { HashMap() }
-                    val fileCategory = categories.getOrPut(category.properties.path) {
-                        NsiCategory(properties = category.properties, items = arrayListOf())
-                    }
-                    fileCategory.items.add(item)
+            if (includes != null) {
+                val validIncludes = includes.filter { it.isSupported(supportedCountryRegex) }
+                if (validIncludes != includes && validIncludes.isNotEmpty()) {
+                    includes.clear()
+                    includes.addAll(validIncludes)
                 }
             }
-        }
+            if (includes != null && (includes.singleOrNull() as? NsiLocationSetEntry.Code)?.code == "001") {
+                item.locationSet?.include = null
+            }
+            if (item.locationSet?.include.isNullOrEmpty() && item.locationSet?.exclude.isNullOrEmpty()) {
+                item.locationSet = null
+            }
 
-        for ((fileName, fileNsi) in byFile) {
-            File(targetDir, fileName).writeText(json.encodeToString(NsiJson(fileNsi)))
+            for (includeOrExclude in (includes.orEmpty() + excludes.orEmpty())) {
+                if (!includeOrExclude.isSupported(supportedCountryRegex)) {
+                    val unsupported = when (includeOrExclude) {
+                        is NsiLocationSetEntry.Circle -> "CIRCLE"
+                        is NsiLocationSetEntry.Code -> includeOrExclude.code
+                    }
+                    unsupportedRegions[unsupported] = (unsupportedRegions[unsupported] ?: 0) + 1
+                    return@retainAll false
+                }
+            }
+            return@retainAll true
         }
+    }
+
+    for ((unsupported, count) in unsupportedRegions.toList().sortedByDescending { it.second }) {
+        println("Dropped $count presets because $unsupported is not supported")
+    }
+
+    println("Retained ${nsiJson.nsi.values.flatMap { it.items }.count()} presets")
+
+    val byFile = HashMap<String, HashMap<String, NsiCategory>>()
+    for (category in nsiJson.nsi.values) {
+        for (item in category.items) {
+            val includes = item.locationSet?.include
+            val isWorldwideOrRegion = includes.isNullOrEmpty() || includes.any {
+                it is NsiLocationSetEntry.Code && UN_M49_REGEX.matches(it.code)
+            }
+            val fileNames = if (isWorldwideOrRegion) {
+                listOf("nsi.json")
+            } else {
+                includes.filterIsInstance<NsiLocationSetEntry.Code>().map {
+                    "nsi-" + it.code.removeSuffix(".geojson").uppercase() + ".json"
+                }
+            }
+            for (fileName in fileNames) {
+                val categories = byFile.getOrPut(fileName) { HashMap() }
+                val fileCategory = categories.getOrPut(category.properties.path) {
+                    NsiCategory(properties = category.properties, items = arrayListOf())
+                }
+                fileCategory.items.add(item)
+            }
+        }
+    }
+
+    for ((fileName, fileNsi) in byFile) {
+        File(targetDir, fileName).writeText(json.encodeToString(NsiJson(fileNsi)))
     }
 }
 

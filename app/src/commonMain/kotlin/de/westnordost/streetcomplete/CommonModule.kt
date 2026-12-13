@@ -231,6 +231,8 @@ import de.westnordost.streetcomplete.ui.util.measure.ArMeasureViewModelImpl
 import de.westnordost.streetcomplete.ui.util.measure.ArQuestsDisabler
 import de.westnordost.streetcomplete.util.countryboundaries.CountryBoundaries
 import de.westnordost.streetcomplete.util.countryboundaries.CountryBoundariesImpl
+import de.westnordost.streetcomplete.util.countryboundaries.NsiSupplementalCountryBoundaries
+import de.westnordost.streetcomplete.util.countryboundaries.NsiSupplementalRegionIndex
 import de.westnordost.streetcomplete.util.error_reporting.ErrorReportBuilder
 import de.westnordost.streetcomplete.util.ktx.getFeature
 import de.westnordost.streetcomplete.util.logs.DatabaseLogger
@@ -503,6 +505,13 @@ val commonModule = module {
         lazy { get() }
     }
 
+    single<CountryBoundaries>(named("NsiRegionBoundaries")) {
+        @Suppress("UNCHECKED_CAST")
+        val geoJson = get<Any>(named("NsiSupplementalRegionsGeoJson")) as? String
+        val text = geoJson ?: """{"type":"FeatureCollection","features":[]}"""
+        NsiSupplementalCountryBoundaries(NsiSupplementalRegionIndex.fromGeoJson(text))
+    }
+
     single<Lazy<FeatureDictionary>>(named("FeatureDictionaryLazy")) {
         lazy { get<FeatureDictionary>() }
     }
@@ -518,7 +527,8 @@ val commonModule = module {
             { location ->
                 val countryInfos = get<CountryInfos>()
                 val countryBoundaries = get<Lazy<CountryBoundaries>>(named("CountryBoundariesLazy")).value
-                countryInfos.get(countryBoundaries, location)
+                val nsiRegionBoundaries = get<CountryBoundaries>(named("NsiRegionBoundaries"))
+                countryInfos.get(countryBoundaries, location, nsiRegionBoundaries)
             },
             { location ->
                 val countryBoundaries = get<Lazy<CountryBoundaries>>(named("CountryBoundariesLazy")).value

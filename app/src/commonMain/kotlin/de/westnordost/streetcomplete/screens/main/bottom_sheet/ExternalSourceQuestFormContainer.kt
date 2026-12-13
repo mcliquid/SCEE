@@ -12,7 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import de.westnordost.osmfeatures.FeatureDictionary
 import de.westnordost.streetcomplete.data.externalsource.ExternalSourceQuest
-import de.westnordost.streetcomplete.data.meta.CountryInfos
+import de.westnordost.streetcomplete.data.meta.rememberCountryInfo
 import de.westnordost.streetcomplete.data.meta.get
 import de.westnordost.streetcomplete.data.osm.edits.ElementEditAction
 import de.westnordost.streetcomplete.data.osm.edits.MapDataWithEditsSource
@@ -54,7 +54,6 @@ import de.westnordost.streetcomplete.ui.common.quest.LocalQuestType
 import de.westnordost.streetcomplete.ui.common.quest.Marker
 import de.westnordost.streetcomplete.ui.util.ReplaceBottomSheetTransitionSpec
 import de.westnordost.streetcomplete.ui.util.rememberSerializable
-import de.westnordost.streetcomplete.util.countryboundaries.CountryBoundaries
 import de.westnordost.streetcomplete.util.ktx.geometryType
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
@@ -82,12 +81,10 @@ fun ExternalSourceQuestFormContainer(
     mapMetersPerDp: Double?,
     onSetMapMarkers: (Iterable<Marker>) -> Unit,
     modifier: Modifier = Modifier,
-    countryBoundaries: CountryBoundaries = koinInject(),
     featureDictionary: FeatureDictionary = koinInject(),
-    countryInfos: CountryInfos = koinInject(),
 ) {
     val center = quest.geometry.center
-    val countryInfo = remember(center) { countryInfos.get(countryBoundaries, center) }
+    val countryInfo = rememberCountryInfo(center)
 
     var confirmSplitWay by remember { mutableStateOf(false) }
     var confirmMoveNode by remember { mutableStateOf(false) }
@@ -208,7 +205,7 @@ fun ExternalSourceQuestFormContainer(
                         updateElementTagsActionOrNull(element, builder.create())?.let(onEdit)
                     }
                     ShopTypeAnswer.IsShopVacant -> {
-                        val vacantShop = featureDictionary.getPlaceAsDisused(element, country = countryInfo.countryOrSubdivisionCode)
+                        val vacantShop = featureDictionary.getPlaceAsDisused(element, country = countryInfo.osmFeaturesCountryCode)
                         val builder = StringMapChangesBuilder(element.tags)
                         vacantShop.applyReplacePlaceTo(builder)
                         updateElementTagsActionOrNull(element, builder.create())?.let(onEdit)
@@ -220,7 +217,7 @@ fun ExternalSourceQuestFormContainer(
             },
             featureDictionary = featureDictionary,
             geometryType = element!!.geometryType,
-            countryCode = countryInfo.countryOrSubdivisionCode,
+            countryCode = countryInfo.osmFeaturesCountryCode,
             officialLanguages = countryInfo.officialLanguages,
         )
     }

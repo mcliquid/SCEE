@@ -116,7 +116,7 @@ class AddPlaceName(
                 suggestions = featureDictionary.getByTerm(
                     search = brand.text,
                     languages = getLanguagesForFeatureDictionary(),
-                    country = countryInfo.countryOrSubdivisionCode,
+                    country = countryInfo.osmFeaturesCountryCode,
                     geometry = GeometryType.POINT
                 ).filter {
                     it.addTags.containsKey("brand") && when {

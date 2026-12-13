@@ -62,7 +62,7 @@ fun ShopTypeQuestForm(
             onSelectedOption = { option = it },
             featureDictionary = featureDictionary,
             geometryType = element.geometryType,
-            countryCode = countryInfo.countryOrSubdivisionCode,
+            countryCode = countryInfo.osmFeaturesCountryCode,
             officialLanguages = countryInfo.officialLanguages,
             filterFn = { it.toElement().isPlace() },
             codesOfDefaultFeatures = POPULAR_PLACE_FEATURE_IDS

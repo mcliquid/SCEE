@@ -31,3 +31,4 @@ plugins {
 tasks.withType<Test>().configureEach {
     systemProperty("scee.project.root", rootDir.parentFile.absolutePath)
 }
+

@@ -54,7 +54,7 @@ import kotlin.time.Duration.Companion.milliseconds
                 featureDictionary.getById(
                     id = featureId,
                     languages = getLanguagesForFeatureDictionary(),
-                    country = countryInfo.countryOrSubdivisionCode,
+                    country = countryInfo.osmFeaturesCountryCode,
                 )
             }
     }
@@ -67,7 +67,7 @@ import kotlin.time.Duration.Companion.milliseconds
                 disusedString = disusedString,
                 unknownThingString = unknownThingString,
                 element = element,
-                country = countryInfo.countryOrSubdivisionCode
+                country = countryInfo.osmFeaturesCountryCode
             )
         }
     }
@@ -121,7 +121,7 @@ import kotlin.time.Duration.Companion.milliseconds
             onSelectedFeature = { selectedFeature = it },
             lastPickedFeatures = lastPickedFeatures,
             element = element,
-            countryCode = countryInfo.countryOrSubdivisionCode,
+            countryCode = countryInfo.osmFeaturesCountryCode,
             officialLanguages = countryInfo.officialLanguages,
             featureDictionary = featureDictionary,
             // editing an existing feature is disabled because unlike shops, they don't just change

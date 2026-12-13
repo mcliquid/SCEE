@@ -38,5 +38,12 @@ private fun load(res: Res, regionCode: String): IncompleteCountryInfo? =
         res.readYamlOrNull<IncompleteCountryInfo>("files/country_metadata/$regionCode.yml", yaml)
     }
 
-fun CountryInfos.get(countryBoundaries: CountryBoundaries, position: LatLon): CountryInfo =
-    get(countryBoundaries.getIds(position))
+fun CountryInfos.get(
+    countryBoundaries: CountryBoundaries,
+    position: LatLon,
+    nsiRegionBoundaries: CountryBoundaries? = null,
+): CountryInfo {
+    val info = get(countryBoundaries.getIds(position))
+    val osmCode = featureDictionaryCountryCode(position, countryBoundaries, nsiRegionBoundaries)
+    return info.withOsmFeaturesCountryCode(osmCode)
+}

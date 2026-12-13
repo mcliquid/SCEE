@@ -67,6 +67,14 @@ val desktopModule = module {
         }
     }
 
+    single<String?>(named("NsiSupplementalRegionsGeoJson")) {
+        try {
+            runBlocking { readBundledAsset("nsi-supplemental-regions.geojson").decodeToString() }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     single<FeatureDictionary> {
         val metadataDirectory = desktopMetadataDirectory(File(FileKit.cacheDir.path, "osmfeatures"))
         FeatureDictionary.create(

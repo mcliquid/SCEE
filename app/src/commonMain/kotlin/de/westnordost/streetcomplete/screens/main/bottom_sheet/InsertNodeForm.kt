@@ -37,7 +37,7 @@ import de.westnordost.osmfeatures.Feature
 import de.westnordost.osmfeatures.FeatureDictionary
 import de.westnordost.osmfeatures.GeometryType
 import de.westnordost.streetcomplete.Prefs
-import de.westnordost.streetcomplete.data.meta.CountryInfos
+import de.westnordost.streetcomplete.data.meta.rememberCountryInfo
 import de.westnordost.streetcomplete.screens.main.addRecentFeatureId
 import de.westnordost.streetcomplete.screens.main.recentFeatureIds
 import de.westnordost.streetcomplete.data.meta.get
@@ -71,7 +71,6 @@ import de.westnordost.streetcomplete.ui.common.quest.LocalMapMetersPerDp
 import de.westnordost.streetcomplete.ui.common.quest.Marker
 import de.westnordost.streetcomplete.ui.ktx.pxToDp
 import de.westnordost.streetcomplete.ui.ktx.toPx
-import de.westnordost.streetcomplete.util.countryboundaries.CountryBoundaries
 import de.westnordost.streetcomplete.util.math.PositionOnWay
 import de.westnordost.streetcomplete.util.math.VertexOfWay
 import de.westnordost.streetcomplete.util.math.affectedWayIds
@@ -246,6 +245,7 @@ fun InsertNodeForm(
         highlightGeometries?.invoke(highlightedWays.mapNotNull { mapData.getWayGeometry(it.id) })
     }
     var showFeatureSearch by remember { mutableStateOf(false) }
+    val countryInfo = rememberCountryInfo(mapPosition)
     Box(Modifier.fillMaxSize()) {
         val offset = LocalGetOffsetCallback.current?.invoke(positionOnWay?.position ?: mapPosition) ?: Offset(0f, 0f)
         Icon(
@@ -292,9 +292,6 @@ fun InsertNodeForm(
             }
         )
         if (showFeatureSearch) {
-            val countryBoundaries: CountryBoundaries = koinInject()
-            val countryInfos: CountryInfos = koinInject()
-            val countryInfo = remember(mapPosition) { countryInfos.get(countryBoundaries, mapPosition) }
             val defaultFeatureIds = recentFeatureIds(prefs, Prefs.INSERT_NODE_RECENT_FEATURE_IDS, listOf("amenity/post_box", "barrier/gate", "highway/crossing/unmarked", "highway/crossing/uncontrolled", "highway/traffic_signals", "barrier/bollard", "traffic_calming/table"))
             FeatureSearchDialog(
                 onDismissRequest = { showFeatureSearch = false },
@@ -310,7 +307,7 @@ fun InsertNodeForm(
                 },
                 featureDictionary = featureDictionary,
                 geometryType = GeometryType.VERTEX,
-                countryCode = countryInfo.countryOrSubdivisionCode,
+                countryCode = countryInfo.osmFeaturesCountryCode,
                 officialLanguages = countryInfo.officialLanguages,
                 filterFn = { true },
                 codesOfDefaultFeatures = defaultFeatureIds.reversed(),

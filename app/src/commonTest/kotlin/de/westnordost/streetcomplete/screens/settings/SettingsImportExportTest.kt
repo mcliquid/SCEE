@@ -73,6 +73,24 @@ class SettingsImportExportTest {
         assertTrue(target.expertMode)
     }
 
+    @Test fun `string set section parses without changing prefs when empty`() {
+        val target = prefs(mapOf(Prefs.EXPERT_MODE to true))
+        assertTrue(
+            readToSettings(
+                listOf(
+                    "boolean settings", "{}",
+                    "int settings", "{}",
+                    "long settings", "{}",
+                    "float settings", "{}",
+                    "string settings", "{}",
+                    "string set settings", "{}",
+                ),
+                target,
+            ),
+        )
+        assertTrue(target.expertMode)
+    }
+
     @Test fun `malformed json rejects import`() {
         val target = prefs(mapOf(Prefs.EXPERT_MODE to true))
         assertFalse(readToSettings(listOf("boolean settings", "{not json"), target))

@@ -57,9 +57,7 @@ import de.westnordost.streetcomplete.ui.common.dialogs.AlertDialog
 import de.westnordost.streetcomplete.ui.common.dialogs.WheelPickerDialog
 import de.westnordost.streetcomplete.ui.common.settings.Preference
 import de.westnordost.streetcomplete.ui.common.settings.SwitchPreference
-import de.westnordost.streetcomplete.util.getCustomOverlayIndices
 import de.westnordost.streetcomplete.util.getFakeCustomOverlays
-import de.westnordost.streetcomplete.util.getIndexedCustomOverlayPref
 import de.westnordost.streetcomplete.util.logs.Log
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.PlatformFile
@@ -444,56 +442,7 @@ private fun importCustomOverlays(file: PlatformFile, replaceExisting: Boolean, p
         file.source().buffered().use { it.readString().lines() }
     } }
     if (lines.first() != "overlays") return false
-    return if (replaceExisting) {
-        // first remove old overlays
-        // this is necessary because otherwise overlay may remain, but hidden due to not in indices pref
-        prefs.all.keys.forEach { if (it.startsWith("custom_overlay")) prefs.remove(it) }
-
-        val result = readToSettings(lines.subList(1, lines.size), prefs, SettingsImportPolicy.CustomOverlay)
-        // update in case of old data
-        if (prefs.contains("custom_overlay_filter") || prefs.contains("custom_overlay_color_key")) {
-            val indices = if (prefs.contains(Prefs.CUSTOM_OVERLAY_INDICES)) getCustomOverlayIndices(prefs) else emptyList()
-            val newIndex = indices.maxOrNull() ?: 0
-            if (prefs.contains("custom_overlay_filter"))
-                prefs.putString(getIndexedCustomOverlayPref(Prefs.CUSTOM_OVERLAY_IDX_FILTER, newIndex), prefs.getString("custom_overlay_filter", ""))
-            if (prefs.contains("custom_overlay_color_key"))
-                prefs.putString(getIndexedCustomOverlayPref(Prefs.CUSTOM_OVERLAY_IDX_COLOR_KEY, newIndex), prefs.getString("custom_overlay_color_key", ""))
-            prefs.remove("custom_overlay_filter")
-            prefs.remove("custom_overlay_color_key")
-            prefs.putString(Prefs.CUSTOM_OVERLAY_INDICES, (indices + newIndex).sorted().joinToString(","))
-        }
-        result
-    }
-    else {
-        val customOverlayRegex = "custom_overlay_(\\d+)_".toRegex()
-        val indices: MutableSet<Int> = getCustomOverlayIndices(prefs).toMutableSet()
-        val offset = indices.maxOrNull()?.let { it + 1 } ?: 0
-        val newLines = lines.mapNotNull { line ->
-            if (line == "overlays") return@mapNotNull null
-            line.replace(customOverlayRegex) { result ->
-                if (result.groupValues.size <= 1) throw (IllegalStateException())
-                val oldIndex = result.groupValues[1].toInt()
-                val newIndex = oldIndex + offset
-                indices.add(newIndex)
-                "custom_overlay_${newIndex}_"
-            }
-        }
-        val result = readToSettings(newLines, prefs, SettingsImportPolicy.CustomOverlay)
-        // update in case of old data
-        if (prefs.contains("custom_overlay_filter") || prefs.contains("custom_overlay_color_key")) {
-            val oldOverlayIndex = if (indices.contains(offset)) indices.max() + 1 else offset
-            indices.add(oldOverlayIndex)
-            if (prefs.contains("custom_overlay_filter"))
-                prefs.putString(getIndexedCustomOverlayPref(Prefs.CUSTOM_OVERLAY_IDX_FILTER, oldOverlayIndex), prefs.getString("custom_overlay_filter", ""))
-            if (prefs.contains("custom_overlay_color_key"))
-                prefs.putString(getIndexedCustomOverlayPref(Prefs.CUSTOM_OVERLAY_IDX_COLOR_KEY, oldOverlayIndex), prefs.getString("custom_overlay_color_key", ""))
-            prefs.remove("custom_overlay_filter")
-            prefs.remove("custom_overlay_color_key")
-        }
-        // set updated indices
-        prefs.putString(Prefs.CUSTOM_OVERLAY_INDICES, indices.sorted().joinToString(","))
-        result
-    }
+    return importCustomOverlaySettings(lines.subList(1, lines.size), replaceExisting, prefs)
 }
 
 private fun importHidden(file: PlatformFile, db: Database, visibleEditTypeController: VisibleEditTypeController, onError: (StringResource) -> Unit) {

@@ -1,6 +1,9 @@
 package de.westnordost.streetcomplete.screens.settings
 
+import de.westnordost.streetcomplete.Prefs
 import de.westnordost.streetcomplete.data.preferences.Preferences
+import de.westnordost.streetcomplete.util.getCustomOverlayIndices
+import de.westnordost.streetcomplete.util.getIndexedCustomOverlayPref
 import kotlinx.serialization.json.Json
 
 private val perPresetQuestSettingKey = Regex("\\d+_qs_.+")
@@ -46,9 +49,10 @@ private data class ParsedSettings(
     val longs: Map<String, Long> = emptyMap(),
     val floats: Map<String, Float> = emptyMap(),
     val strings: Map<String, String> = emptyMap(),
+    val stringSets: Map<String, Set<String>> = emptyMap(),
 ) {
     fun allKeys(): Set<String> =
-        booleans.keys + ints.keys + longs.keys + floats.keys + strings.keys
+        booleans.keys + ints.keys + longs.keys + floats.keys + strings.keys + stringSets.keys
 }
 
 private fun filterParsed(parsed: ParsedSettings, policy: SettingsImportPolicy): ParsedSettings {
@@ -59,6 +63,7 @@ private fun filterParsed(parsed: ParsedSettings, policy: SettingsImportPolicy): 
         longs = parsed.longs.filterAllowed(),
         floats = parsed.floats.filterAllowed(),
         strings = parsed.strings.filterAllowed(),
+        stringSets = parsed.stringSets.filterAllowed(),
     )
 }
 
@@ -93,6 +98,7 @@ private fun parseSettingsLines(list: List<String>): ParsedSettings? {
     val longs = mutableMapOf<String, Long>()
     val floats = mutableMapOf<String, Float>()
     val strings = mutableMapOf<String, String>()
+    val stringSets = mutableMapOf<String, Set<String>>()
     val i = list.iterator()
     try {
         while (i.hasNext()) {
@@ -129,10 +135,16 @@ private fun parseSettingsLines(list: List<String>): ParsedSettings? {
                     if (json.isBlank()) return null
                     strings.putAll(Json.decodeFromString<Map<String, String>>(json))
                 }
+                "string set settings" -> {
+                    if (!i.hasNext()) return null
+                    val json = i.next()
+                    if (json.isBlank()) return null
+                    stringSets.putAll(Json.decodeFromString<Map<String, Set<String>>>(json))
+                }
                 else -> return null
             }
         }
-        return ParsedSettings(booleans, ints, longs, floats, strings)
+        return ParsedSettings(booleans, ints, longs, floats, strings, stringSets)
     } catch (_: Exception) {
         return null
     }
@@ -162,10 +174,105 @@ private class Snapshot(private val prefs: Preferences) {
                     is Long -> prefs.putLong(key, value)
                     is Float -> prefs.putFloat(key, value)
                     is String -> prefs.putString(key, value)
+                    is Set<*> -> putImportedStringSet(prefs, key, @Suppress("UNCHECKED_CAST") (value as Set<String>))
                     else -> prefs.remove(key)
                 }
             }
         }
+    }
+}
+
+private fun isCustomOverlayPrefKey(key: String): Boolean =
+    key.startsWith("custom_overlay") || key == "custom_overlay_filter" || key == "custom_overlay_color_key"
+
+private fun migrateLegacyUnindexedOverlayFilters(prefs: Preferences, assignIndex: Int, indices: MutableSet<Int>) {
+    if (!prefs.contains("custom_overlay_filter") && !prefs.contains("custom_overlay_color_key")) return
+    if (prefs.contains("custom_overlay_filter")) {
+        prefs.putString(
+            getIndexedCustomOverlayPref(Prefs.CUSTOM_OVERLAY_IDX_FILTER, assignIndex),
+            prefs.getString("custom_overlay_filter", ""),
+        )
+    }
+    if (prefs.contains("custom_overlay_color_key")) {
+        prefs.putString(
+            getIndexedCustomOverlayPref(Prefs.CUSTOM_OVERLAY_IDX_COLOR_KEY, assignIndex),
+            prefs.getString("custom_overlay_color_key", ""),
+        )
+    }
+    prefs.remove("custom_overlay_filter")
+    prefs.remove("custom_overlay_color_key")
+    indices.add(assignIndex)
+}
+
+/**
+ * Imports overlay settings after the leading `overlays` header line. Fails without mutating prefs when
+ * the file cannot be parsed. On failure after mutations, rolls back overlay-related prefs.
+ */
+internal fun importCustomOverlaySettings(
+    contentLines: List<String>,
+    replaceExisting: Boolean,
+    prefs: Preferences,
+): Boolean {
+    if (parseSettingsLines(contentLines) == null) return false
+
+    val snapshot = Snapshot(prefs)
+    val overlayKeysTouched = mutableListOf<String>()
+
+    fun removeOverlayKey(key: String) {
+        snapshot.remember(key)
+        if (key !in overlayKeysTouched) overlayKeysTouched += key
+        prefs.remove(key)
+    }
+
+    fun rollbackOverlayMutations() {
+        snapshot.rollback(overlayKeysTouched)
+    }
+
+    return try {
+        if (replaceExisting) {
+            prefs.all.keys.filter(::isCustomOverlayPrefKey).forEach(::removeOverlayKey)
+            if (!readToSettings(contentLines, prefs, SettingsImportPolicy.CustomOverlay)) {
+                rollbackOverlayMutations()
+                return false
+            }
+            val indices = getCustomOverlayIndices(prefs).toMutableSet()
+            val newIndex = indices.maxOrNull() ?: 0
+            migrateLegacyUnindexedOverlayFilters(prefs, newIndex, indices)
+            snapshot.remember(Prefs.CUSTOM_OVERLAY_INDICES)
+            if (indices.isNotEmpty()) {
+                overlayKeysTouched += Prefs.CUSTOM_OVERLAY_INDICES
+                prefs.putString(Prefs.CUSTOM_OVERLAY_INDICES, indices.sorted().joinToString(","))
+            }
+            true
+        } else {
+            snapshot.remember(Prefs.CUSTOM_OVERLAY_INDICES)
+            overlayKeysTouched += Prefs.CUSTOM_OVERLAY_INDICES
+
+            val customOverlayRegex = "custom_overlay_(\\d+)_".toRegex()
+            val indices: MutableSet<Int> = getCustomOverlayIndices(prefs).toMutableSet()
+            val offset = indices.maxOrNull()?.let { it + 1 } ?: 0
+            val newLines = contentLines.mapNotNull { line ->
+                if (line == "overlays") return@mapNotNull null
+                line.replace(customOverlayRegex) { result ->
+                    if (result.groupValues.size <= 1) throw IllegalStateException()
+                    val oldIndex = result.groupValues[1].toInt()
+                    val newIndex = oldIndex + offset
+                    indices.add(newIndex)
+                    "custom_overlay_${newIndex}_"
+                }
+            }
+            if (!readToSettings(newLines, prefs, SettingsImportPolicy.CustomOverlay)) {
+                rollbackOverlayMutations()
+                return false
+            }
+            val oldOverlayIndex = if (offset in indices) indices.max() + 1 else offset
+            migrateLegacyUnindexedOverlayFilters(prefs, oldOverlayIndex, indices)
+            prefs.putString(Prefs.CUSTOM_OVERLAY_INDICES, indices.sorted().joinToString(","))
+            true
+        }
+    } catch (_: Exception) {
+        rollbackOverlayMutations()
+        false
     }
 }
 
@@ -193,6 +300,7 @@ internal fun readToSettings(
         filtered.longs.forEach { (k, v) -> rememberAndApply(k) { prefs.putLong(k, v) } }
         filtered.floats.forEach { (k, v) -> rememberAndApply(k) { prefs.putFloat(k, v) } }
         filtered.strings.forEach { (k, v) -> rememberAndApply(k) { prefs.putString(k, v) } }
+        filtered.stringSets.forEach { (k, v) -> rememberAndApply(k) { putImportedStringSet(prefs, k, v) } }
         true
     } catch (_: Exception) {
         snapshot.rollback(applied)

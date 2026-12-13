@@ -1,0 +1,18 @@
+overlays
+boolean settings
+{"custom_overlay_11_highlight_missing_data":false}
+
+int settings
+{}
+
+long settings
+{}
+
+float settings
+{}
+
+string settings
+{"custom_overlay_11_name":"access","custom_overlay_11_dash_filter":"","custom_overlay_11_color_key":"access","custom_overlay_11_filter":"ways with access=agricultural or access=forestry","custom_overlay_11_icon":"ic_custom_overlay","custom_overlay_indices":"11"}
+
+string set settings
+{}

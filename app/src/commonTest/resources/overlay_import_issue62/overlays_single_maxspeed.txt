@@ -1,0 +1,18 @@
+overlays
+boolean settings
+{"custom_overlay_1_highlight_missing_data":true}
+
+int settings
+{}
+
+long settings
+{}
+
+float settings
+{}
+
+string settings
+{"custom_overlay_1_dash_filter":"highway ~ living_street","custom_overlay_1_filter":"ways with ( highway ~ residential|living_street|tertiary|secondary|primary|unclassified|.*link )","custom_overlay_1_name":"MAXSPEED:TYPE","custom_overlay_1_icon":"ic_quest_poi_business","custom_overlay_1_color_key":"maxspeed:type|maxspeed:type:forward|maxspeed:type:backward|maxspeed|maxspeed:forward|maxspeed:backward|source:maxspeed|source:maxspeed:forward|source:maxspeed:backward","custom_overlay_indices":"1"}
+
+string set settings
+{}

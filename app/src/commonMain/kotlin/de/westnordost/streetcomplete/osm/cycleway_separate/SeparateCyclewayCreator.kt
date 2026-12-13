@@ -114,10 +114,7 @@ fun SeparateCycleway.applyTo(tags: Tags) {
         else -> if (previousSegregated == "yes") tags.clearSurfaceColourKeys("cycleway:")
     }
 
-    // update check date
-    if (!tags.hasChanges || tags.hasCheckDateForKey("bicycle")) {
-        tags.updateCheckDateForKey("bicycle")
-    }
+    tags.updateCheckDateForKey("bicycle")
 }
 
 private val noCycling = setOf(

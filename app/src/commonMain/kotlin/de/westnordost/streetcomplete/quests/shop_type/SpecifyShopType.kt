@@ -14,6 +14,7 @@ import de.westnordost.streetcomplete.osm.places.applyReplacePlaceTo
 import de.westnordost.streetcomplete.osm.places.isPlaceOrDisusedPlace
 import de.westnordost.streetcomplete.osm.places.removePlaceRelatedTags
 import de.westnordost.streetcomplete.osm.removeCheckDates
+import de.westnordost.streetcomplete.osm.updateCheckDate
 import de.westnordost.streetcomplete.resources.*
 import de.westnordost.streetcomplete.util.getNameLabel
 
@@ -66,6 +67,7 @@ class SpecifyShopType : OsmFilterQuestType<ShopTypeAnswer>() {
                 val shopTag = tags["shop"]
                 removePlaceRelatedTags(tags)
                 tags["disused:shop"] = shopTag ?: "yes"
+                tags.updateCheckDate()
             }
             is ShopType -> {
                 // if the shop has **some** name (that is displayed to the user), we just want to

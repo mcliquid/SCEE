@@ -194,4 +194,10 @@ class CheckExistenceTest {
             )
         )
     }
+
+    @Test
+    fun isThingWhoseExistenceIsResurveyed() {
+        assertTrue(node(tags = mapOf("amenity" to "telephone")).isThingWhoseExistenceIsResurveyed())
+        assertFalse(node(tags = mapOf("natural" to "tree")).isThingWhoseExistenceIsResurveyed())
+    }
 }

@@ -44,9 +44,7 @@ fun Sides<Sidewalk>.applyTo(tags: Tags) {
     // that, maybe 🤷. In any case, let's not play ping-pong with iD)
     tags.mergeSides("sidewalk")
 
-    if (!tags.hasChanges || tags.hasCheckDateForKey("sidewalk")) {
-        tags.updateCheckDateForKey("sidewalk")
-    }
+    tags.updateCheckDateForKey("sidewalk")
 }
 
 /** Side has no sidewalk on this way (no, or separately mapped), so it must not carry surface tags. */

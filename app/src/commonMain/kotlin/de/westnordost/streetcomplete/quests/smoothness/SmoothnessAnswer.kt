@@ -2,8 +2,7 @@ package de.westnordost.streetcomplete.quests.smoothness
 
 import de.westnordost.streetcomplete.osm.Tags
 import de.westnordost.streetcomplete.osm.changeToSteps
-import de.westnordost.streetcomplete.osm.hasCheckDateForKey
-import de.westnordost.streetcomplete.osm.removeCheckDatesForKey
+import de.westnordost.streetcomplete.osm.removeWithCheckDate
 import de.westnordost.streetcomplete.osm.surface.getKeysAssociatedWithSurface
 import de.westnordost.streetcomplete.osm.updateCheckDateForKey
 import de.westnordost.streetcomplete.osm.updateWithCheckDate
@@ -26,13 +25,10 @@ fun SmoothnessAnswer.applyTo(tags: Tags, prefix: String? = null) {
         is PartSmoothnessAnswer -> error("Part answers require their explicit scope")
         is SmoothnessValueAnswer -> {
             tags.updateWithCheckDate("${pre}smoothness", value.osmValue)
-            if (tags.hasCheckDateForKey("${pre}surface")) {
-                tags.updateCheckDateForKey("${pre}surface")
-            }
+            tags.updateCheckDateForKey("${pre}surface")
         }
         is WrongSurfaceAnswer -> {
-            tags.remove("${pre}surface")
-            tags.removeCheckDatesForKey("${pre}surface")
+            tags.removeWithCheckDate("${pre}surface")
             getKeysAssociatedWithSurface(pre).forEach { tags.remove(it) }
         }
         is IsActuallyStepsAnswer -> {

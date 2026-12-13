@@ -27,14 +27,7 @@ nicht mit SCEE/StreetComplete.
 
 ## Gradle-Tasks
 
-`de.westnordost:osmfeatures:8.1.0-nsi.1` kommt aus `mavenLocal` (NSI-v8-Patches;
-nicht auf Maven Central). CI published automatisch; lokal einmal:
-
-```bash
-./third_party/osmfeatures/publish-to-maven-local.sh
-```
-
-Siehe [`third_party/osmfeatures/README.md`](../../third_party/osmfeatures/README.md).
+`de.westnordost:osmfeatures:9.0.0` wird über Maven Central aufgelöst (kein lokales Publish).
 
 ```bash
 ./gradlew :androidApp:assembleRelease   # Distribution / GitHub Release
@@ -147,7 +140,6 @@ Actions → **Build signed release APK** → Run workflow → nur Artifacts, kei
 ### C) Lokal
 
 ```bash
-./third_party/osmfeatures/publish-to-maven-local.sh
 ./gradlew :androidApp:assembleRelease
 ```
 

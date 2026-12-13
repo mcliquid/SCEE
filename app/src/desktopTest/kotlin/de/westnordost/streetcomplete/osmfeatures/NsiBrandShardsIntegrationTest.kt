@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 class NsiBrandShardsIntegrationTest {
     private val osmFeaturesBase = run {
         val root = generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
-            .first { File(it, "app/src/commonMain/composeResources/files/osmfeatures/brands/presets.json").isFile }
+            .first { File(it, "app/src/commonMain/composeResources/files/osmfeatures/brands/nsi.json").isFile }
         File(root, "app/src/commonMain/composeResources/files/osmfeatures").path
     }
     private val dictionary = FeatureDictionary.create(

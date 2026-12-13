@@ -25,6 +25,7 @@ private fun Map<String, String>.getPrefixedOnly(prefix: String): Map<String, Str
 /** Returns a copy of this feature with all its tags prefixed with the given lifecycle [prefix]. */
 fun Feature.toPrefixedFeature(prefix: String, label: String = prefix): Feature = BaseFeature(
     id = "$id/$prefix",
+    alternateTags = alternateTags.map { alt -> alt.mapKeys { "$prefix:${it.key}" } },
     names = names.map { "$name ($label)" },
     icon = icon,
     imageURL = imageURL,

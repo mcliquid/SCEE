@@ -1,1 +1,0 @@
-{"operators/man_made/monitoring_station":{"properties":{"preserveTags":["^name"]},"items":[{"displayName":"CTBTO","id":"ctbto-756944","locationSet":{"include":["sh"]},"matchNames":["un ctbto"],"tags":{"man_made":"monitoring_station","operator":"CTBTO","operator:wikidata":"Q356694"}}]}}

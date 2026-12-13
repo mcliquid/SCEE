@@ -1,1 +1,0 @@
-{"operators/amenity/hospital":{"properties":{"preserveTags":["^emergency$","^name"]},"items":[{"displayName":"Ministère de la Santé (Comores)","id":"ministeredelasante-0a7bff","locationSet":{"include":["km"]},"tags":{"amenity":"hospital","healthcare":"hospital","operator":"Ministère de la Santé","operator:type":"government"}}]}}

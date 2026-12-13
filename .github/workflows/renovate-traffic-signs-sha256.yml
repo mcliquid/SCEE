@@ -110,13 +110,6 @@ jobs:
         with:
           node-version: "26"
 
-      - name: Publish pinned osmfeatures to mavenLocal
-        if: steps.version_gate.outputs.refresh == 'true'
-        working-directory: pr
-        run: |
-          set -euo pipefail
-          chmod +x third_party/osmfeatures/publish-to-maven-local.sh
-          ./third_party/osmfeatures/publish-to-maven-local.sh
 
       - name: Run coordinated refresh (pin, dry-run, apply, parity)
         id: refresh

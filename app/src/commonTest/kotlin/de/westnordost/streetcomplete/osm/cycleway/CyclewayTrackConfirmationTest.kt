@@ -115,8 +115,13 @@ class CyclewayTrackConfirmationTest {
             "highway" to "secondary", "cycleway" to "track", "cycleway:right" to "yes",
             "sidewalk" to "yes", "sidewalk:right" to "designated", "sidewalk:right:oneway" to "-1",
         )
-        assertEquals(before - "cycleway" - "cycleway:right" + ("cycleway:both" to "track"),
-            apply(answer("right", FORWARD), before))
+        assertEquals(
+            before - "cycleway" - "cycleway:right" + mapOf(
+                "cycleway:both" to "track",
+                "check_date:cycleway" to nowAsCheckDateString(),
+            ),
+            apply(answer("right", FORWARD), before),
+        )
     }
 
     @Test fun `side-specific facility overrides both before deciding whether track is confirmed`() {
@@ -125,8 +130,14 @@ class CyclewayTrackConfirmationTest {
                 "cycleway:both" to "lane", "cycleway:right" to existing,
                 "sidewalk:right:bicycle" to "designated", "sidewalk:right:oneway:bicycle" to "-1",
             )
-            val expected = mapOf("cycleway:left" to "lane", "cycleway:right" to "track") +
-                if (existing == "track") before.filterKeys { it.startsWith("sidewalk:") } else emptyMap()
+            val expected = buildMap {
+                put("cycleway:left", "lane")
+                put("cycleway:right", "track")
+                if (existing == "track") {
+                    before.filterKeys { it.startsWith("sidewalk:") }.forEach { (k, v) -> put(k, v) }
+                }
+                put("check_date:cycleway", nowAsCheckDateString())
+            }
             assertEquals(expected, apply(answer("right", FORWARD), before))
         }
     }
@@ -149,8 +160,14 @@ class CyclewayTrackConfirmationTest {
     @Test fun `changing shared sidewalk to track still clears former designation`() {
         val before = mapOf("cycleway:right" to "track", "cycleway:right:segregated" to "no",
             "sidewalk:right:bicycle" to "designated", "sidewalk:right:oneway:bicycle" to "-1")
-        assertEquals(mapOf("cycleway:right" to "track", "cycleway:right:segregated" to "yes"),
-            apply(answer("right", FORWARD), before))
+        assertEquals(
+            mapOf(
+                "cycleway:right" to "track",
+                "cycleway:right:segregated" to "yes",
+                "check_date:cycleway" to nowAsCheckDateString(),
+            ),
+            apply(answer("right", FORWARD), before),
+        )
     }
 
     @Test fun `real cycleway resurvey preserves sidewalk and closes after confirmation`() {

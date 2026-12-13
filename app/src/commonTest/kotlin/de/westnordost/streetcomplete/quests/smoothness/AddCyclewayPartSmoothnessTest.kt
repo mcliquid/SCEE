@@ -372,14 +372,22 @@ class AddCyclewayPartSmoothnessTest {
 
     @Test fun `answer writes cycleway smoothness only`() {
         assertEquals(
-            setOf(StringMapEntryAdd("cycleway:smoothness", "excellent")),
+            setOf(
+                StringMapEntryAdd("cycleway:smoothness", "excellent"),
+                StringMapEntryAdd("check_date:cycleway:smoothness", nowAsCheckDateString()),
+                StringMapEntryAdd("check_date:cycleway:surface", nowAsCheckDateString()),
+            ),
             questType.answerApplied(SmoothnessValueAnswer(Smoothness.EXCELLENT))
         )
     }
 
     @Test fun `answer does not write generic or footway smoothness and preserves existing values`() {
         assertEquals(
-            setOf(StringMapEntryAdd("cycleway:smoothness", "good")),
+            setOf(
+                StringMapEntryAdd("cycleway:smoothness", "good"),
+                StringMapEntryAdd("check_date:cycleway:smoothness", nowAsCheckDateString()),
+                StringMapEntryModify("check_date:cycleway:surface", "2000-10-10", nowAsCheckDateString()),
+            ),
             questType.answerAppliedTo(
                 SmoothnessValueAnswer(Smoothness.GOOD),
                 mapOf(
@@ -387,6 +395,7 @@ class AddCyclewayPartSmoothnessTest {
                     "footway:smoothness" to "excellent",
                     "footway:surface" to "paving_stones",
                     "cycleway:surface" to "asphalt",
+                    "check_date:cycleway:surface" to "2000-10-10",
                     "surface" to "paved",
                 )
             )

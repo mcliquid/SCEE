@@ -253,7 +253,7 @@ class AddCyclewayTest {
             right = CyclewayAndDirection(Cycleway.SEPARATE, FORWARD),
         )
         val changes = questType.answerAppliedTo(answer, mapOf("highway" to "secondary"))
-        assertEquals(setOf("cycleway:right"), changes.map { it.key }.toSet())
+        assertEquals(setOf("cycleway:right", "check_date:cycleway"), changes.map { it.key }.toSet())
     }
 
     @Test fun `separate answer with compulsory usage writes directional use_sidepath`() {
@@ -272,7 +272,7 @@ class AddCyclewayTest {
             right = CyclewayAndDirection(Cycleway.SEPARATE, FORWARD, RoadSidepath.FORWARD),
         )
         val changes = questType.answerAppliedTo(answer, mapOf("highway" to "secondary", "bicycle" to "yes"))
-        assertEquals(setOf("cycleway:right"), changes.map { it.key }.toSet())
+        assertEquals(setOf("cycleway:right", "check_date:cycleway"), changes.map { it.key }.toSet())
     }
 
     @Test fun `road with use_sidepath stays excluded from initial survey`() {

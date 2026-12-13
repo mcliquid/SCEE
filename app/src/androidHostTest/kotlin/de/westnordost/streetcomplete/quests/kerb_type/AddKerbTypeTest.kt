@@ -3,6 +3,7 @@ package de.westnordost.streetcomplete.quests.kerb_type
 import de.westnordost.streetcomplete.Prefs
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapEntryAdd
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapEntryDelete
+import de.westnordost.streetcomplete.osm.nowAsCheckDateString
 import de.westnordost.streetcomplete.quests.answerAppliedTo
 import de.westnordost.streetcomplete.testutils.TestMapDataWithGeometry
 import de.westnordost.streetcomplete.testutils.mockPrefs3
@@ -46,7 +47,8 @@ class AddKerbTypeTest {
             setOf(
                 StringMapEntryAdd("kerb", "no"),
                 StringMapEntryDelete("barrier", "kerb"),
-                StringMapEntryAdd("no:barrier", "kerb")
+                StringMapEntryAdd("no:barrier", "kerb"),
+                StringMapEntryAdd("check_date:kerb", nowAsCheckDateString()),
             ),
             changes
         )

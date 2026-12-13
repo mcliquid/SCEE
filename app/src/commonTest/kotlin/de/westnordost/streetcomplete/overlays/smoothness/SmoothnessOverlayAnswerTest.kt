@@ -25,77 +25,130 @@ class SmoothnessOverlayAnswerTest {
 
     @Test fun `T1 add smoothness`() {
         assertEquals(
-            mapOf("highway" to "residential", "surface" to "asphalt", "smoothness" to "good"),
+            mapOf(
+                "highway" to "residential",
+                "surface" to "asphalt",
+                "smoothness" to "good",
+                "check_date:smoothness" to today,
+                "check_date:surface" to today,
+            ),
             SingleSmoothnessAnswer(GOOD).appliedTo(mapOf("highway" to "residential", "surface" to "asphalt"))
         )
     }
 
     @Test fun `T1 adding smoothness refreshes existing surface check date`() {
         assertEquals(
-            mapOf("surface" to "asphalt", "check_date:surface" to today, "smoothness" to "good"),
+            mapOf(
+                "surface" to "asphalt",
+                "check_date:surface" to today,
+                "smoothness" to "good",
+                "check_date:smoothness" to today,
+            ),
             SingleSmoothnessAnswer(GOOD).appliedTo(mapOf("surface" to "asphalt", "check_date:surface" to "2001-01-01"))
         )
     }
 
     @Test fun `T2 confirm unchanged smoothness sets check date`() {
         assertEquals(
-            mapOf("surface" to "asphalt", "smoothness" to "good", "check_date:smoothness" to today),
+            mapOf(
+                "surface" to "asphalt",
+                "smoothness" to "good",
+                "check_date:smoothness" to today,
+                "check_date:surface" to today,
+            ),
             SingleSmoothnessAnswer(GOOD).appliedTo(mapOf("surface" to "asphalt", "smoothness" to "good"))
         )
     }
 
     @Test fun `T2 confirm also updates element check date like other StreetComplete answers`() {
         assertEquals(
-            mapOf("smoothness" to "good", "check_date:smoothness" to today, "check_date" to today),
+            mapOf(
+                "smoothness" to "good",
+                "check_date:smoothness" to today,
+                "check_date:surface" to today,
+                "check_date" to today,
+            ),
             SingleSmoothnessAnswer(GOOD).appliedTo(mapOf("smoothness" to "good", "check_date" to "2001-01-01"))
         )
     }
 
     @Test fun `T3 change smoothness updates existing check date`() {
         assertEquals(
-            mapOf("smoothness" to "intermediate", "check_date:smoothness" to today),
+            mapOf(
+                "smoothness" to "intermediate",
+                "check_date:smoothness" to today,
+                "check_date:surface" to today,
+            ),
             SingleSmoothnessAnswer(INTERMEDIATE).appliedTo(mapOf("smoothness" to "good", "check_date:smoothness" to "2019-01-01"))
         )
     }
 
     @Test fun `T4 legacy smoothness date and surface grade are removed`() {
         assertEquals(
-            mapOf("smoothness" to "bad"),
+            mapOf(
+                "smoothness" to "bad",
+                "check_date:smoothness" to today,
+                "check_date:surface" to today,
+            ),
             SingleSmoothnessAnswer(BAD).appliedTo(mapOf("smoothness" to "good", "smoothness:date" to "2018", "surface:grade" to "2"))
         )
     }
 
     @Test fun `T5 alias check date keys are replaced by check_date`() {
         assertEquals(
-            mapOf("smoothness" to "good", "check_date:smoothness" to today),
+            mapOf(
+                "smoothness" to "good",
+                "check_date:smoothness" to today,
+                "check_date:surface" to today,
+            ),
             SingleSmoothnessAnswer(GOOD).appliedTo(mapOf("smoothness" to "good", "lastcheck:smoothness" to "2020-01-01"))
         )
     }
 
     @Test fun `T7 invalid value is replaced`() {
         assertEquals(
-            mapOf("smoothness" to "good"),
+            mapOf(
+                "smoothness" to "good",
+                "check_date:smoothness" to today,
+                "check_date:surface" to today,
+            ),
             SingleSmoothnessAnswer(GOOD).appliedTo(mapOf("smoothness" to "very_good"))
         )
     }
 
     @Test fun `T8 smoothness without surface does not add a surface`() {
         assertEquals(
-            mapOf("highway" to "track", "smoothness" to "bad"),
+            mapOf(
+                "highway" to "track",
+                "smoothness" to "bad",
+                "check_date:smoothness" to today,
+                "check_date:surface" to today,
+            ),
             SingleSmoothnessAnswer(BAD).appliedTo(mapOf("highway" to "track"))
         )
     }
 
     @Test fun `T9 set surface first then smoothness`() {
         assertEquals(
-            mapOf("highway" to "track", "surface" to "gravel", "smoothness" to "bad"),
+            mapOf(
+                "highway" to "track",
+                "surface" to "gravel",
+                "smoothness" to "bad",
+                "check_date:smoothness" to today,
+                "check_date:surface" to today,
+            ),
             SingleSmoothnessAnswer(BAD, Surface.GRAVEL).appliedTo(mapOf("highway" to "track"))
         )
     }
 
     @Test fun `T10 changing the surface replaces the old smoothness and its dates`() {
         assertEquals(
-            mapOf("surface" to "sett", "smoothness" to "bad"),
+            mapOf(
+                "surface" to "sett",
+                "smoothness" to "bad",
+                "check_date:smoothness" to today,
+                "check_date:surface" to today,
+            ),
             SingleSmoothnessAnswer(BAD, Surface.SETT).appliedTo(mapOf(
                 "surface" to "asphalt",
                 "smoothness" to "excellent",
@@ -114,6 +167,8 @@ class SmoothnessOverlayAnswerTest {
                 "footway:smoothness" to "good",
                 "cycleway:smoothness" to "intermediate",
                 "check_date:footway:smoothness" to "2019-01-01",
+                "check_date:smoothness" to today,
+                "check_date:surface" to today,
             ),
             SingleSmoothnessAnswer(BAD, Surface.SETT).appliedTo(mapOf(
                 "surface" to "asphalt",
@@ -127,7 +182,12 @@ class SmoothnessOverlayAnswerTest {
 
     @Test fun `T11 invalid surface is left untouched`() {
         assertEquals(
-            mapOf("surface" to "cobblestone", "smoothness" to "bad"),
+            mapOf(
+                "surface" to "cobblestone",
+                "smoothness" to "bad",
+                "check_date:smoothness" to today,
+                "check_date:surface" to today,
+            ),
             SingleSmoothnessAnswer(BAD).appliedTo(mapOf("surface" to "cobblestone"))
         )
     }
@@ -139,7 +199,14 @@ class SmoothnessOverlayAnswerTest {
             "cycleway:right:smoothness" to "good",
             "sidewalk:left:smoothness" to "bad",
         )
-        assertEquals(tags + ("smoothness" to "good"), SingleSmoothnessAnswer(GOOD).appliedTo(tags))
+        assertEquals(
+            tags + mapOf(
+                "smoothness" to "good",
+                "check_date:smoothness" to today,
+                "check_date:surface" to today,
+            ),
+            SingleSmoothnessAnswer(GOOD).appliedTo(tags),
+        )
     }
 
     /* ------------------------------------------ parts ----------------------------------------- */
@@ -249,6 +316,7 @@ class SmoothnessOverlayAnswerTest {
             setOf(
                 StringMapEntryModify("smoothness", "good", "good"),
                 StringMapEntryAdd("check_date:smoothness", today),
+                StringMapEntryAdd("check_date:surface", today),
             ),
             changes.changes
         )
@@ -256,7 +324,14 @@ class SmoothnessOverlayAnswerTest {
 
     @Test fun `segregated=no - changing the common smoothness keeps the part tags`() {
         val changes = changesOf(SingleSmoothnessAnswer(INTERMEDIATE), notSegregated)
-        assertEquals(setOf(StringMapEntryModify("smoothness", "good", "intermediate")), changes.changes)
+        assertEquals(
+            setOf(
+                StringMapEntryModify("smoothness", "good", "intermediate"),
+                StringMapEntryAdd("check_date:smoothness", today),
+                StringMapEntryAdd("check_date:surface", today),
+            ),
+            changes.changes,
+        )
     }
 
     @Test fun `segregated=no - common smoothness is never removed by part values`() {

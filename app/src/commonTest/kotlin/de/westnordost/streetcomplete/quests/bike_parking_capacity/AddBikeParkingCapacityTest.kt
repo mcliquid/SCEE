@@ -2,6 +2,7 @@ package de.westnordost.streetcomplete.quests.bike_parking_capacity
 
 import de.westnordost.streetcomplete.Prefs
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapEntryAdd
+import de.westnordost.streetcomplete.osm.nowAsCheckDateString
 import de.westnordost.streetcomplete.quests.answerAppliedTo
 import de.westnordost.streetcomplete.testutils.inMemoryPrefs
 import de.westnordost.streetcomplete.testutils.node
@@ -44,7 +45,10 @@ class AddBikeParkingCapacityTest {
 
     @Test fun `writes capacity only`() {
         assertEquals(
-            setOf(StringMapEntryAdd("capacity", "3")),
+            setOf(
+                StringMapEntryAdd("capacity", "3"),
+                StringMapEntryAdd("check_date:capacity", nowAsCheckDateString()),
+            ),
             quest.answerAppliedTo(3, mapOf("amenity" to "bicycle_parking")),
         )
     }

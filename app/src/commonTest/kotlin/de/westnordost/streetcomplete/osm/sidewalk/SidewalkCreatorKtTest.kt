@@ -266,7 +266,7 @@ class SidewalkCreatorKtTest {
 
     @Test fun `no sidewalk on both sides removes both surfaces`() {
         assertEquals(
-            mapOf("sidewalk:both" to "no"),
+            sidewalkExpected("sidewalk:both" to "no"),
             Sides(Sidewalk.NO, Sidewalk.NO).resultingTags(mapOf(
                 "sidewalk" to "both",
                 "sidewalk:left:surface" to "asphalt",
@@ -277,7 +277,7 @@ class SidewalkCreatorKtTest {
 
     @Test fun `no sidewalk on both sides removes surface of one-sided sidewalk`() {
         assertEquals(
-            mapOf("sidewalk:both" to "no"),
+            sidewalkExpected("sidewalk:both" to "no"),
             Sides(Sidewalk.NO, Sidewalk.NO).resultingTags(mapOf(
                 "sidewalk" to "left",
                 "sidewalk:left:surface" to "asphalt",
@@ -287,7 +287,7 @@ class SidewalkCreatorKtTest {
 
     @Test fun `no sidewalk on left side removes only left surface`() {
         assertEquals(
-            mapOf(
+            sidewalkExpected(
                 "sidewalk:left" to "no",
                 "sidewalk:right" to "yes",
                 "sidewalk:right:surface" to "asphalt",
@@ -302,7 +302,7 @@ class SidewalkCreatorKtTest {
 
     @Test fun `no sidewalk on left side removes surface of both variant`() {
         assertEquals(
-            mapOf(
+            sidewalkExpected(
                 "sidewalk:left" to "no",
                 "sidewalk:right" to "yes",
                 "sidewalk:right:surface" to "asphalt",
@@ -316,7 +316,7 @@ class SidewalkCreatorKtTest {
 
     @Test fun `no sidewalk on right side removes only right surface`() {
         assertEquals(
-            mapOf(
+            sidewalkExpected(
                 "sidewalk:left" to "yes",
                 "sidewalk:right" to "no",
                 "sidewalk:left:surface" to "asphalt",
@@ -331,7 +331,7 @@ class SidewalkCreatorKtTest {
 
     @Test fun `sidewalk remaining on side keeps its surface`() {
         assertEquals(
-            mapOf(
+            sidewalkExpected(
                 "sidewalk:left" to "yes",
                 "sidewalk:right" to "no",
                 "sidewalk:left:surface" to "asphalt",
@@ -357,6 +357,9 @@ private fun Sides<Sidewalk>.appliedTo(tags: Map<String, String>): Set<StringMapE
     applyTo(cb)
     return cb.create().changes
 }
+
+private fun sidewalkExpected(vararg pairs: Pair<String, String>): Map<String, String> =
+    mapOf(*pairs, "check_date:sidewalk" to nowAsCheckDateString())
 
 private fun Sides<Sidewalk>.resultingTags(tags: Map<String, String>): Map<String, String> {
     val result = tags.toMutableMap()

@@ -284,7 +284,10 @@ class AddBarrierLockedTest {
     @Test
     fun `Locked answer sets locked=yes`() {
         assertEquals(
-            setOf(StringMapEntryAdd("locked", "yes")),
+            setOf(
+                StringMapEntryAdd("locked", "yes"),
+                StringMapEntryAdd("check_date:locked", nowAsCheckDateString()),
+            ),
             questType.answerApplied(Locked),
         )
     }
@@ -292,7 +295,10 @@ class AddBarrierLockedTest {
     @Test
     fun `NotLocked answer sets locked=no`() {
         assertEquals(
-            setOf(StringMapEntryAdd("locked", "no")),
+            setOf(
+                StringMapEntryAdd("locked", "no"),
+                StringMapEntryAdd("check_date:locked", nowAsCheckDateString()),
+            ),
             questType.answerApplied(NotLocked),
         )
     }
@@ -303,6 +309,7 @@ class AddBarrierLockedTest {
             setOf(
                 StringMapEntryModify("locked", "no", "yes"),
                 StringMapEntryDelete("locked:conditional", "yes @ (Mo-Fr 08:00-18:00)"),
+                StringMapEntryAdd("check_date:locked", nowAsCheckDateString()),
             ),
             questType.answerAppliedTo(
                 Locked,
@@ -320,6 +327,7 @@ class AddBarrierLockedTest {
             setOf(
                 StringMapEntryModify("locked", "yes", "no"),
                 StringMapEntryDelete("locked:conditional", "no @ (Mo-Fr 08:00-18:00)"),
+                StringMapEntryAdd("check_date:locked", nowAsCheckDateString()),
             ),
             questType.answerAppliedTo(
                 NotLocked,

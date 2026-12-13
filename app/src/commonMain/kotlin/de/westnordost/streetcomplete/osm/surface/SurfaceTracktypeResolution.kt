@@ -62,7 +62,7 @@ sealed interface SurfaceTracktypeResolution {
 
 fun SurfaceTracktypeResolution.applyTo(tags: Tags) {
     when (this) {
-        is SurfaceTracktypeResolution.MaterialOnly -> surface.applyTo(tags)
+        is SurfaceTracktypeResolution.MaterialOnly -> surface.applyTo(tags, removeInvalidTracktype = false)
         is SurfaceTracktypeResolution.TracktypeOnly -> tags.updateWithCheckDate("tracktype", tracktype)
         is SurfaceTracktypeResolution.PairedCorrection -> {
             surface.applyTo(tags)

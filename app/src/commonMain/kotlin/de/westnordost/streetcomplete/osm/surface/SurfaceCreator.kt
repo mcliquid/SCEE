@@ -8,7 +8,13 @@ import de.westnordost.streetcomplete.osm.updateWithCheckDate
  *  "footway:surface.
  *  By default the check date is also updated if the surface did not change, specified
  *  [updateCheckDate] = false if this should not be done. */
-fun Surface.applyTo(tags: Tags, prefix: String? = null, updateCheckDate: Boolean = true) {
+fun Surface.applyTo(
+    tags: Tags,
+    prefix: String? = null,
+    updateCheckDate: Boolean = true,
+    /** When false, mismatching [tracktype] is kept (e.g. surface/tracktype conflict UI). */
+    removeInvalidTracktype: Boolean = true,
+) {
     requireNotNull(osmValue) { "Surface must be valid and not null" }
 
     val pre = if (prefix != null) "$prefix:" else ""
@@ -35,7 +41,7 @@ fun Surface.applyTo(tags: Tags, prefix: String? = null, updateCheckDate: Boolean
 
     // category of surface changed -> likely that tracktype is not correct anymore
     // if tracktype and surface don't match at all, also delete tracktype
-    if (prefix == null && (hasChangedSurfaceCategory || invalidTracktype)) {
+    if (removeInvalidTracktype && prefix == null && (hasChangedSurfaceCategory || invalidTracktype)) {
         tags.removeWithCheckDate("tracktype")
     }
 

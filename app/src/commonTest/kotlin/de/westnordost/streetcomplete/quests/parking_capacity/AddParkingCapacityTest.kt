@@ -3,6 +3,7 @@ package de.westnordost.streetcomplete.quests.parking_capacity
 import de.westnordost.streetcomplete.Prefs
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapEntryAdd
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapEntryModify
+import de.westnordost.streetcomplete.osm.nowAsCheckDateString
 import de.westnordost.streetcomplete.quests.answerAppliedTo
 import de.westnordost.streetcomplete.testutils.inMemoryPrefs
 import de.westnordost.streetcomplete.testutils.way
@@ -42,14 +43,20 @@ class AddParkingCapacityTest {
 
     @Test fun `zero capacity is valid`() {
         assertEquals(
-            setOf(StringMapEntryAdd("capacity", "0")),
+            setOf(
+                StringMapEntryAdd("capacity", "0"),
+                StringMapEntryAdd("check_date:capacity", nowAsCheckDateString()),
+            ),
             quest.answerAppliedTo(0, parkingTags),
         )
     }
 
     @Test fun `positive capacity is valid`() {
         assertEquals(
-            setOf(StringMapEntryAdd("capacity", "12")),
+            setOf(
+                StringMapEntryAdd("capacity", "12"),
+                StringMapEntryAdd("check_date:capacity", nowAsCheckDateString()),
+            ),
             quest.answerAppliedTo(12, parkingTags),
         )
     }
@@ -60,7 +67,10 @@ class AddParkingCapacityTest {
             parkingTags + mapOf("capacity" to "3"),
         )
         assertEquals(
-            setOf(StringMapEntryModify("capacity", "3", "8")),
+            setOf(
+                StringMapEntryModify("capacity", "3", "8"),
+                StringMapEntryAdd("check_date:capacity", nowAsCheckDateString()),
+            ),
             changes,
         )
     }

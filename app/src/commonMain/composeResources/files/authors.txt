@@ -461,7 +461,6 @@ ic_quest_website.xml           Public Domain     https://commons.wikimedia.org/w
 crossing_type_signals_zebra... CC BY-SA 4.0      https://commons.wikimedia.org/wiki/File:Passage_pi%C3%A9ton_Cours_Lafayette_%C3%A0_Lyon_trottoir_oppos%C3%A9,_d%C3%A9but_du_Square_J%C3%A9r%C3%B4me_B%C3%A9rerd.jpg (Benoît Prieur)
 crossing_type_marked.jpg       CC BY-SA 4.0      https://commons.wikimedia.org/wiki/File:Pedestrian_crossing_Gympie_Rd_and_Murphy_Rd_pedestrian_crossing_DSCF5782.jpg (John Robert McPherson)
 
-surface_metal_grid.jpg         CC-BY-SA 3.0      https://commons.wikimedia.org/wiki/File:Press_grating.jpg (Belt777)
 surface_stepping_stones.jpg    CC-BY-SA 2.0      https://wiki.openstreetmap.org/wiki/File:Stepping_stones_-_geograph.org.uk_-_832601.jpg (Keith Evans)
 tree_genus_acer.jpg           CC-BY-SA 2.5      Willow / https://commons.wikimedia.org/wiki/File:Acer_pseudoplatanus_002.jpg
 tree_genus_quercus.jpg        CC0               W.carter / https://commons.wikimedia.org/wiki/File:New_oak_leaves_with_female_flowers.jpg

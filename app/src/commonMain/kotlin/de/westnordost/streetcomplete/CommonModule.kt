@@ -507,7 +507,7 @@ val commonModule = module {
 
     single<CountryBoundaries>(named("NsiRegionBoundaries")) {
         @Suppress("UNCHECKED_CAST")
-        val geoJson = get<Any>(named("NsiSupplementalRegionsGeoJson")) as? String
+        val geoJson = get(named("NsiSupplementalRegionsGeoJson")) as String?
         val text = geoJson ?: """{"type":"FeatureCollection","features":[]}"""
         NsiSupplementalCountryBoundaries(NsiSupplementalRegionIndex.fromGeoJson(text))
     }

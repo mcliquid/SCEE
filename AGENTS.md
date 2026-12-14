@@ -15,12 +15,9 @@ streetcomplete/StreetComplete#7445, StreetComplete #7445 oder nackte
 
 Setze für Git einen commit-msg- und einen pre-push-Hook um. Blockiere
 Upstream-Verweise und #Nummern in eigenen neuen Commit-Nachrichten.
-Prüfe vor dem Push den gesamten neu veröffentlichten Commit-Bereich.
-Lass nachweislich bereits öffentliche, unverändert übernommene
-Upstream-Commits passieren. Teste insbesondere, dass die alte
-Nachricht von 99b09bb abgelehnt und ein normaler Upstream-Merge
-mit neutraler Nachricht akzeptiert würde. Respektiere vorhandene Hooks.
-Umgehe die Prüfung nicht mit --no-verify oder der GitHub-API.
+Veröffentliche keine neuen Original-Upstream-SHAs auf GitHub (Squash vom
+aktuellen origin/SCEE-mc). Respektiere vorhandene Hooks; keine Umgehung
+mit --no-verify oder der GitHub-API. Details: Abschnitt „Upstream-Abgleich“.
 
 ## 1. Project and priorities
 
@@ -109,10 +106,16 @@ See also [`docs/testing/test-strategy.md`](docs/testing/test-strategy.md).
 
 ### Commit messages and Git hooks (SCEE-mc)
 
-- `streetcomplete/StreetComplete` ist nur Lesequelle; in **eigenen** neuen Commit-/Merge-Nachrichten keine Verweise auf StreetComplete, keine `streetcomplete/…`-URLs und keine nackten `#`-Issue-Nummern. Inhalt neutral in Worten beschreiben (z. B. „Merge upstream NSI preset changes“).
+- `streetcomplete/StreetComplete` ist nur Lesequelle; in **eigenen** neuen Commit-/Merge-Nachrichten keine Verweise auf StreetComplete, keine `streetcomplete/…`-URLs und keine nackten `#`-Issue-Nummern. Inhalt neutral in Worten beschreiben (z. B. „Update from upstream“).
 - Versionierte Hooks liegen unter [`githooks/`](githooks/): `commit-msg` (jeder neue Commit) und `pre-push` (neu veröffentlichter Bereich). Aktivierung: `git config core.hooksPath githooks` oder [`scripts/Install-GitHooks.ps1`](scripts/Install-GitHooks.ps1).
-- Beim Push bleiben unverändert übernommene Commits aus `streetcomplete/master` bzw. `upstream/master` (gleicher SHA, Historie) zugelassen.
+- `pre-push`: Original-Upstream-Commits (gleicher SHA wie in `streetcomplete/master` / `upstream/master`) dürfen nicht erstmals auf dem Push-Remote erscheinen; bereits dort veröffentlichte Historie bleibt zulässig.
 - Zusätzliche lokale Hooks optional unter `.git/hooks-local/` (nicht versioniert). Prüfungen nicht mit `--no-verify` umgehen.
+
+### Upstream-Abgleich und Veröffentlichung (SCEE-mc)
+
+- **Integrationsbranch** `upstream-integration` (lokal, dauerhaft): Basis für jeden Upstream-Abgleich. `origin/SCEE-mc` fetchen und dort einarbeiten (Merge/Rebase nach Bedarf, Konflikte lösen, testen). Neue Upstream-Commits von `streetcomplete/master` regulär auf diesen Branch mergen (neutraler Merge-Titel, z. B. „Merge upstream changes“); Original-Upstream-SHAs bleiben in der lokalen Integrationshistorie.
+- **Veröffentlichung**: Veröffentlichungscommit immer vom aktuellen `origin/SCEE-mc` aus (Branch z. B. `upstream-publish`). Getesteten Stand von `upstream-integration` per **Squash-Merge** mit neutraler Nachricht übernehmen (z. B. „Update from upstream“). Vor dem Push: Git-Tree zum getesteten Integrationsstand vergleichen und den gesamten ausgehenden Commit-Bereich prüfen (keine Original-Upstream-SHAs wie `32e54ff27f` o. Ä., Hook-Regeln für Commit-Nachrichten). Keine Veröffentlichung über andere Branches oder Tags.
+- **Nach dem Push**: Den veröffentlichten `SCEE-mc`-Commit in `upstream-integration` zurückführen (Merge). Prüfen, dass beide Branches denselben **Dateiinhalt** (Tree) haben. Der letzte echte Upstream-Merge bleibt Basis für den nächsten Abgleich; veröffentlichte Fork-Änderungen sind weiterhin in der Integrationshistorie.
 
 ### GitHub CLI (agents, Windows)
 

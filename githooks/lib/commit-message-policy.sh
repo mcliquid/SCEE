@@ -9,8 +9,18 @@ Eigene Commits, Merge-Nachrichten und Push-Inhalte beschreiben den Inhalt neutra
 (z. B. "Merge upstream NSI preset changes") — ohne StreetComplete, ohne
 streetcomplete/StreetComplete-URLs und ohne nackte #Nummern.
 
-Bereits unverändert übernommene Upstream-Commits (gleicher SHA, in streetcomplete/
-oder Helium-Upstream-Historie) werden beim Push weiterhin zugelassen.
+Unverändert übernommene Upstream-Commits dürfen per Push nicht erstmals auf
+dem Zielremote erscheinen (Squash-Veröffentlichung). Bereits dort veröffentlichte
+Historie bleibt zulässig.
+EOF
+}
+
+print_upstream_sha_publish_violation() {
+	cat <<'EOF' >&2
+SCEE-mc: Push würde Original-Upstream-Commits erstmals auf dem Zielremote veröffentlichen.
+
+Upstream-Abgleiche nur lokal auf upstream-integration; Veröffentlichung per Squash
+vom aktuellen origin/SCEE-mc. Keine neuen Original-Upstream-SHAs auf GitHub.
 EOF
 }
 
@@ -51,6 +61,19 @@ is_unchanged_upstream_commit() {
 			if git merge-base --is-ancestor "$sha" "$ref" 2>/dev/null </dev/null; then
 				return 0
 			fi
+		fi
+	done
+	return 1
+}
+
+# True when commit is already reachable from a ref on the push remote (already published).
+is_already_published_on_push_remote() {
+	sha="$1"
+	remote_name=$2
+	[ -n "$remote_name" ] || return 1
+	for tip in $(git for-each-ref "refs/remotes/${remote_name}" --format='%(objectname)' 2>/dev/null </dev/null); do
+		if git merge-base --is-ancestor "$sha" "$tip" 2>/dev/null </dev/null; then
+			return 0
 		fi
 	done
 	return 1

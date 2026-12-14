@@ -32,18 +32,29 @@ while read -r local_ref local_sha remote_ref remote_sha <&3; do
 	# deletions / no branch updates
 	[ "$local_sha" = "$zero" ] && continue
 
+	upstream_publish_violations=""
 	for sha in $(commits_in_push_range "$local_sha" "$remote_sha" "$push_remote_name"); do
 		msg=$(git log -1 --format=%B "$sha" </dev/null)
+		subject=$(git log -1 --format=%s "$sha" </dev/null)
+		if is_unchanged_upstream_commit "$sha"; then
+			if is_already_published_on_push_remote "$sha" "$push_remote_name"; then
+				continue
+			fi
+			upstream_publish_violations="${upstream_publish_violations}  ${sha%% *} ${subject}\n"
+			continue
+		fi
 		if check_commit_message_text "$msg"; then
 			continue
 		fi
-		if is_unchanged_upstream_commit "$sha"; then
-			continue
-		fi
-		subject=$(git log -1 --format=%s "$sha" </dev/null)
 		violations="${violations}  ${sha%% *} ${subject}\n"
 	done
 done
+
+if [ -n "$upstream_publish_violations" ]; then
+	printf '%b' "$upstream_publish_violations" >&2
+	print_upstream_sha_publish_violation
+	exit 1
+fi
 
 if [ -n "$violations" ]; then
 	printf '%b' "$violations" >&2

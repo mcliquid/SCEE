@@ -54,11 +54,14 @@ if printf '%s %s %s %s\n' refs/heads/t 99b09bb02c670087bd58fc345ed6d43df2654196 
 	exit 1
 fi
 
-parent2=$(git rev-parse 2872f5c6a1^ </dev/null)
-printf '%s %s %s %s\n' refs/heads/t 2872f5c6a1 refs/heads/t "$parent2" |
-	sh githooks/pre-push origin >/dev/null 2>&1 || {
-		echo "FAIL: pre-push must allow unchanged upstream commit 2872f5c6a1" >&2
+if git rev-parse --verify streetcomplete/master >/dev/null 2>&1 </dev/null; then
+	up_sha=$(git rev-parse streetcomplete/master </dev/null)
+	up_parent=$(git rev-parse streetcomplete/master^ </dev/null)
+	if printf '%s %s %s %s\n' refs/heads/t "$up_sha" refs/heads/t "$up_parent" |
+		sh githooks/pre-push origin >/dev/null 2>&1; then
+		echo "FAIL: pre-push must block first-time upstream SHA publish" >&2
 		exit 1
-	}
+	fi
+fi
 
 echo "githooks self-test: OK"

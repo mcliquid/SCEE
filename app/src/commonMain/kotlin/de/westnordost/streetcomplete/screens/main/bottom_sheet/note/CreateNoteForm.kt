@@ -24,6 +24,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import de.westnordost.streetcomplete.ApplicationConstants
 import de.westnordost.streetcomplete.Prefs
 import de.westnordost.streetcomplete.data.download.tiles.DownloadedTilesSource
 import de.westnordost.streetcomplete.data.osm.mapdata.LatLon
@@ -121,7 +122,16 @@ fun CreateNoteForm(
                 fab = {
                     FloatingOkButton(
                         visible = noteText.isNotBlank(),
-                        onClick = { answer = { onLeaveNote(noteText.trim(), noteImagePaths, trackpoints, swapGpxOsm) } },
+                        onClick = {
+                            answer = {
+                                onLeaveNote(
+                                    noteTextWithApplicationPrefix(noteText),
+                                    noteImagePaths,
+                                    trackpoints,
+                                    swapGpxOsm
+                                )
+                            }
+                        },
                     ) {
                         if (hasGpxButton) Text(if (swapGpxOsm) "GPX" else "OSM")
                         else Icon(painterResource(Res.drawable.ic_check_32), stringResource(Res.string.ok))
@@ -131,7 +141,16 @@ fun CreateNoteForm(
                     if (hasGpxButton) {
                         FloatingSmallerButton(
                             visible = noteText.isNotBlank(),
-                            onClick = { answer = { onLeaveNote(noteText.trim(), noteImagePaths, trackpoints, !swapGpxOsm) } },
+                            onClick = {
+                                answer = {
+                                    onLeaveNote(
+                                        noteTextWithApplicationPrefix(noteText),
+                                        noteImagePaths,
+                                        trackpoints,
+                                        !swapGpxOsm
+                                    )
+                                }
+                            },
                             content = { Text(if (swapGpxOsm) "OSM" else "GPX") }
                         )
                     }
@@ -142,4 +161,9 @@ fun CreateNoteForm(
     if (answer != null) {
         OutsideAreaDialog(position, downloadedTilesSource, { submission.run { answer?.invoke() } }, { answer = null })
     }
+}
+
+private fun noteTextWithApplicationPrefix(noteText: String): String {
+    val context = "via ${ApplicationConstants.USER_AGENT}:"
+    return "$context\n\n${noteText.trim()}"
 }

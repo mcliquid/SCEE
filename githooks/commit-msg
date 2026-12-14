@@ -1,0 +1,18 @@
+#!/bin/sh
+# SCEE-mc: block StreetComplete / #-references in new commit messages.
+
+hook_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+. "$hook_dir/lib/commit-message-policy.sh"
+
+check_commit_message_file "$1" || {
+	print_commit_message_policy_violation
+	exit 1
+}
+
+# Optional zusätzliche Hooks (nicht versioniert): .git/hooks-local/commit-msg
+local_hook="$(git rev-parse --git-dir </dev/null)/hooks-local/commit-msg"
+if [ -x "$local_hook" ]; then
+	"$local_hook" "$@" || exit $?
+fi
+
+exit 0

@@ -137,12 +137,6 @@
     <string name="quest_bikeParkingCargoCapacity_hint">Tel de plekken die echt bedoeld of geschikt zijn voor bakfietsen, niet elke gewone fietsplek. Vul 0 in als er geen zijn. Laat het onbeantwoord als je het niet kunt zien.</string>
     <string name="quest_buildingLevels_unparsed_levels">Het ingevoerde aantal bouwlagen (%1$s) kan hier niet worden getoond. Laat het veld leeg om het te behouden, of voer een nieuw geheel getal in om het te vervangen.</string>
     <string name="quest_buildingLevels_unparsed_roof_levels">Het ingevoerde aantal daklagen (%1$s) kan hier niet worden getoond. Laat het veld leeg om het te behouden, of voer een nieuw geheel getal in om het te vervangen.</string>
-    <string name="quest_charging_station_socket_title">Hoeveel stopcontacten heeft dit laadstation?</string>
-    <string name="quest_charging_station_socket_type2">Type 2 (Mennekes), zonder kabel</string>
-    <string name="quest_charging_station_socket_type2_cable">Type 2 (Mennekes), met kabel</string>
-    <string name="quest_charging_station_socket_domestic">Een gewoon huishoudelijk stopcontact</string>
-    <string name="quest_charging_station_other_socket">Ander stopcontact…</string>
-    <string name="quest_charging_station_add_socket">Stopcontact toevoegen</string>
     <string name="quest_charging_station_socket_note">Als een type stopcontact niet in de lijst staat, laat dan een notitie achter.</string>
     <string name="quest_ferry_toll_title">Moet je meestal betalen om deze veerboot te gebruiken?</string>
     <string name="quest_shoulder_title">Heeft deze weg een berm of vluchtstrook?</string>

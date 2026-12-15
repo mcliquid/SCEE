@@ -137,14 +137,6 @@
     <string name="quest_bikeParkingCargoCapacity_hint">Cuenta las plazas pensadas o aptas para bicicletas de carga, no todas las plazas de bicicletas normales. Introduce 0 si no hay ninguna. Déjalo sin responder si no puedes saberlo.</string>
     <string name="quest_buildingLevels_unparsed_levels">El número de plantas registrado del edificio (%1$s) no se puede mostrar aquí. Deja el campo vacío para conservarlo o introduce un número entero nuevo para sustituirlo.</string>
     <string name="quest_buildingLevels_unparsed_roof_levels">El número de plantas de la cubierta registrado (%1$s) no se puede mostrar aquí. Deja el campo vacío para conservarlo o introduce un número entero nuevo para sustituirlo.</string>
-    <string name="quest_charging_station_socket_title">¿Cuántos enchufes tiene este punto de carga?</string>
-    <string name="quest_charging_station_socket_type2">Tipo 2 (Mennekes), sin cable</string>
-    <string name="quest_charging_station_socket_type2_cable">Tipo 2 (Mennekes), con cable</string>
-    <string name="quest_charging_station_socket_gb_ac">GB/T (China) - CA</string>
-    <string name="quest_charging_station_socket_gb_dc">GB/T (China) - CC</string>
-    <string name="quest_charging_station_socket_domestic">Cualquier enchufe doméstico</string>
-    <string name="quest_charging_station_other_socket">Otro enchufe…</string>
-    <string name="quest_charging_station_add_socket">Añadir enchufe</string>
     <string name="quest_charging_station_socket_note">Si un tipo de enchufe no aparece en la lista, deja una nota en su lugar.</string>
     <string name="quest_ferry_toll_title">¿Normalmente hay que pagar para usar este ferri?</string>
     <string name="quest_shoulder_title">¿Tiene esta carretera arcén o carril de emergencia?</string>

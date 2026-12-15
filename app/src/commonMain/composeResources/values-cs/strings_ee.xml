@@ -157,7 +157,6 @@
     <string name="quest_buildingType_elevator">Výtah</string>
     <string name="quest_railwayPlatformRef_title">Jaké je zde číslo trasy?</string>
     <string name="quest_barrier_height_title">Jak vysoká je tato bariéra?</string>
-    <string name="quest_surface_value_metal_grid">Kovová mříž</string>
     <string name="quest_surface_value_stepping_stones">Nášlapné kameny</string>
     <string name="quest_crossing_type_zebra">Zebra</string>
     <string name="quest_crossing_type_signals_controlled_zebra">Semafory a zebra</string>

@@ -137,12 +137,6 @@
     <string name="quest_bikeParkingCargoCapacity_hint">Numără locurile cu adevărat destinate sau potrivite pentru biciclete cargo, nu fiecare loc obișnuit pentru biciclete. Introdu 0 dacă nu există niciunul. Lasă fără răspuns dacă nu poți stabili.</string>
     <string name="quest_buildingLevels_unparsed_levels">Numărul de niveluri introdus pentru clădire (%1$s) nu poate fi afișat aici. Lasă câmpul gol pentru a-l păstra sau introdu un nou număr întreg pentru a-l înlocui.</string>
     <string name="quest_buildingLevels_unparsed_roof_levels">Numărul de niveluri ale acoperișului introdus (%1$s) nu poate fi afișat aici. Lasă câmpul gol pentru a-l păstra sau introdu un nou număr întreg pentru a-l înlocui.</string>
-    <string name="quest_charging_station_socket_title">Câte prize are această stație de încărcare?</string>
-    <string name="quest_charging_station_socket_type2">Tip 2 (Mennekes), fără cablu</string>
-    <string name="quest_charging_station_socket_type2_cable">Tip 2 (Mennekes), cu cablu</string>
-    <string name="quest_charging_station_socket_domestic">Orice priză casnică</string>
-    <string name="quest_charging_station_other_socket">Altă priză…</string>
-    <string name="quest_charging_station_add_socket">Adaugă priză</string>
     <string name="quest_charging_station_socket_note">Dacă un tip de priză nu este în listă, lasă în schimb o notă.</string>
     <string name="quest_ferry_toll_title">De obicei trebuie să plătești pentru a folosi acest feribot?</string>
     <string name="quest_shoulder_title">Are acest drum acostament sau bandă de urgență?</string>

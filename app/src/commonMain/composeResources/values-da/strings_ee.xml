@@ -204,7 +204,6 @@
     <string name="ban_check_fails">Tjek for forbudte versioner fejler hele tiden. Du kører måske en forældet version, overvej at opgradere.</string>
     <string name="quest_piste_ref_title">Hvad er nummeret på denne piste?</string>
     <string name="quest_contact_website">Hvad er hjemmesiden for dette sted?</string>
-    <string name="quest_surface_value_metal_grid">Metalgitter</string>
     <string name="quest_barrier_height_title">Hvor høj er denne barriere?</string>
     <string name="quest_mapType_title">Hvilken slags kort er det?</string>
     <string name="quest_mapType_street_title">Gade</string>

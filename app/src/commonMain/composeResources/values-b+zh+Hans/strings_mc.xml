@@ -137,14 +137,6 @@
     <string name="quest_bikeParkingCargoCapacity_hint">只统计专门为货运自行车设置或适合货运自行车的车位，而不是每个普通自行车位。没有则输入 0。无法判断时请留空不答。</string>
     <string name="quest_buildingLevels_unparsed_levels">已录入的建筑楼层数（%1$s）无法在此显示。留空可保留它，或输入新的整数来替换。</string>
     <string name="quest_buildingLevels_unparsed_roof_levels">已录入的屋顶层数（%1$s）无法在此显示。留空可保留它，或输入新的整数来替换。</string>
-    <string name="quest_charging_station_socket_title">这个充电站有多少个插座？</string>
-    <string name="quest_charging_station_socket_type2">Type 2（Mennekes），无线缆</string>
-    <string name="quest_charging_station_socket_type2_cable">Type 2（Mennekes），带线缆</string>
-    <string name="quest_charging_station_socket_gb_ac">GB/T（中国）- 交流</string>
-    <string name="quest_charging_station_socket_gb_dc">GB/T（中国）- 直流</string>
-    <string name="quest_charging_station_socket_domestic">任何家用插座</string>
-    <string name="quest_charging_station_other_socket">其他插座…</string>
-    <string name="quest_charging_station_add_socket">添加插座</string>
     <string name="quest_charging_station_socket_note">如果插座类型未列出，请改为留下注记。</string>
     <string name="quest_ferry_toll_title">使用这个渡轮通常需要付费吗？</string>
     <string name="quest_shoulder_title">这条道路有路肩或应急车道吗？</string>

@@ -86,7 +86,6 @@
     <string name="quest_mapSize_landscape">Ένα ολόκληρο τοπίο, συνήθως σε χρήση από τοποσκόπια</string>
     <string name="quest_trail_visibility_no">Χωρίς ορατότητα</string>
     <string name="quest_destination_add_more">Προσθήκη άλλου προορισμού</string>
-    <string name="quest_surface_value_metal_grid">Μεταλλικό πλέγμα</string>
     <string name="quest_cuisine_add_more">Προσθήκη άλλης κουζίνας</string>
     <string name="quest_brewery_is_not_available">Δεν πωλείται μπύρα εδώ</string>
     <string name="quest_brewery_add_more">Προσθήκη άλλου ζυθοποιείου</string>

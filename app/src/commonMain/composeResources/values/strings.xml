@@ -984,6 +984,8 @@
     <string name="quest_buildingType_container">Container</string>
     <string name="quest_buildingType_tent">Tent</string>
     <string name="quest_buildingType_tomb">Tomb</string>
+    <string name="quest_buildingType_historic">Historic building</string>
+    <string name="quest_buildingType_historic_description">building of historic significance</string>
     <string name="quest_buildingType_allotment_house">Garden allotment outbuilding</string>
     <string name="quest_buildingType_grandstand">Grandstand</string>
     <string name="quest_buildingType_toilets">Toilets</string>

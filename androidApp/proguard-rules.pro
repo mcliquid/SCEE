@@ -1,8 +1,10 @@
-# EditType / QuestType / Overlay ordinals and DB keys use Kotlin class simple names
-# (see ObjectTypeRegistry, EditType.name). R8 must not shorten those names or unrelated
-# classes can collide (e.g. two types both becoming "u9").
--keepnames class de.westnordost.streetcomplete.quests.** { *; }
--keepnames class de.westnordost.streetcomplete.overlays.** { *; }
+# The simple names of these classes are used as stable identifiers: They are persisted in the
+# database and in the preferences (quest types, overlays, messages) and exchanged between
+# devices via QR code. So they must not be obfuscated.
+# See ObjectTypeRegistry, EditType.name, Message.classFromSimpleName.
+-keep class de.westnordost.streetcomplete.quests.**
+-keep class de.westnordost.streetcomplete.overlays.**
+-keep class de.westnordost.streetcomplete.data.messages.**
 
 # kotlinx-serialization (consumer rules; see also default R8 rules)
 -keepattributes *Annotation*, InnerClasses

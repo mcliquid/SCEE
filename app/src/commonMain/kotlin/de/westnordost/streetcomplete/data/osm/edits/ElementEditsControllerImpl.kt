@@ -50,6 +50,14 @@ class ElementEditsControllerImpl(
     private val deletedExternalSourceKeys = hashMapOf<Long, ExternalSourceQuestKey>()
     private val deletedIdProviders = hashMapOf<Long, List<ElementKey>>()
 
+    /* Temporary ids replaced by real ids on upload, for edits added afterward that still refer to
+     * the temporary id (e.g. a quest form was open during upload). Temporary ids are never reused. */
+    private val replacedElementIds = HashMap<ElementKey, Long>()
+
+    private fun withUpToDateElementIds(edit: ElementEdit): ElementEdit =
+        if (edit.action.elementKeys.none { it in replacedElementIds }) edit
+        else edit.copy(action = edit.action.idsUpdatesApplied(replacedElementIds))
+
     /* ----------------------- Unsynced edits and syncing them -------------------------------- */
 
     override fun add(
@@ -243,6 +251,7 @@ class ElementEditsControllerImpl(
         lock.withLock {
             editCache
             check(editCache[edit.id]?.review == null) { "Rejected edit must be explicitly retried before synchronization" }
+            replacedElementIds.putAll(idUpdatesMap)
             val updatedEdits = mutableListOf<ElementEdit>()
             database.transaction {
                 elementUpdates.idUpdates.flatMapTo(editIdsToUpdate) {
@@ -312,16 +321,17 @@ class ElementEditsControllerImpl(
 
     private fun add(edit: ElementEdit, key: QuestKey? = null) {
         val start = Perf.mark()
-        lock.withLock {
-            editCache
+        val addedEdit = lock.withLock {
+            val upToDateEdit = withUpToDateElementIds(edit)
             database.transaction {
-                persistAdd(edit)
-                if (key is ExternalSourceQuestKey) externalSourceDB.addElementEdit(key, edit.id)
+                persistAdd(upToDateEdit)
+                if (key is ExternalSourceQuestKey) externalSourceDB.addElementEdit(key, upToDateEdit.id)
             }
-            editCache[edit.id] = edit
+            editCache[upToDateEdit.id] = upToDateEdit
+            upToDateEdit
         }
         if (currentPerfTrace()?.event == "answer") currentPerfTrace()?.addMs("persist", Perf.ms(start))
-        onAddedEdit(edit, key)
+        onAddedEdit(addedEdit, key)
     }
 
     private fun persistDelete(edits: List<ElementEdit>) {
@@ -345,7 +355,7 @@ class ElementEditsControllerImpl(
 
     private fun delete(edit: ElementEdit) {
         val edits = lock.withLock {
-            val removed = getEditsBasedOnElementsCreatedByEdit(edit)
+            val removed = getEditsBasedOnElementsCreatedByEdit(withUpToDateElementIds(edit))
             val providers = removed.associate { it.id to elementIdProviderDB.get(it.id) }
             val sourceKeys = externalSourceKeys(removed)
             database.transaction { persistDelete(removed) }

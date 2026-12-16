@@ -129,6 +129,12 @@ fun QuestSettingsScreen(
                 default = true,
                 onCheckedChange = { scope.launch(Dispatchers.IO) { visibleEditTypeController.onVisibilitiesChanged() } }
             )
+            SwitchPreference(
+                name = stringResource(Res.string.pref_skip_quest_answer_confirmations_title),
+                description = stringResource(Res.string.pref_skip_quest_answer_confirmations_summary),
+                pref = Prefs.SKIP_QUEST_ANSWER_CONFIRMATIONS,
+                default = false,
+            )
         }
     }
     if (showDayNightDialog)

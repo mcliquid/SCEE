@@ -25,7 +25,7 @@ import de.westnordost.streetcomplete.resources.Res
 import de.westnordost.streetcomplete.resources.*
 import de.westnordost.streetcomplete.screens.main.bottom_sheet.EditTagsForm
 import de.westnordost.streetcomplete.ui.common.dialogs.AlertDialog
-import de.westnordost.streetcomplete.ui.common.dialogs.ConfirmationDialog
+import de.westnordost.streetcomplete.ui.common.dialogs.QuestAnswerConfirmationDialog
 import de.westnordost.streetcomplete.ui.common.quest.AnswerItem
 import de.westnordost.streetcomplete.ui.common.quest.LocalElement
 import de.westnordost.streetcomplete.ui.common.quest.QuestForm
@@ -85,7 +85,7 @@ fun OsmoseForm(on: (ExternalAction) -> Unit, quest: ExternalSourceQuest) {
         ) {
             Text(stringResource(Res.string.quest_osmose_message_for_element, "${issue.item}/${issue.itemClass}", issue.subtitle))
             if (confirmFalsePositive) {
-                ConfirmationDialog(
+                QuestAnswerConfirmationDialog(
                     { confirmFalsePositive = false },
                     // todo: do some kind of edit, so it can be undone? the edit could be deleted on upload (see also ExternalSourceModule commented stuff)
                     { osmoseDao.setAsFalsePositive(issue.uuid); on(Action.TempHideQuest) },

@@ -98,6 +98,8 @@
     <string name="quest_traffic_stuff_raised">Es ist ein erhöhter Übergang</string>
     <string name="custom_overlay_add_button">Neue Benutzerdefinition</string>
     <string name="pref_hide_overlay_quests">Overlay-spezifische Aufgaben ausblenden</string>
+    <string name="pref_skip_quest_answer_confirmations_title">Bestätigungsabfragen überspringen</string>
+    <string name="pref_skip_quest_answer_confirmations_summary">Aufgabenantworten ohne zusätzliche Sicherheitsabfrage übernehmen.</string>
     <string name="default_disabled_msg_poi_other">Diese „Aufgabe“ zeigt verschiedene POIs wie Hydranten, Aussichtspunkte oder Toiletten als gelbe Punkte an. Ein Klick auf den Punkt zeigt Details und weitere Antworten an.</string>
     <string name="day_night_priority">Priorität von Aufgaben erhöhen, die für die aktuelle Tageszeit geeignet sind</string>
     <string name="quest_destination_add_more">Weiteres Ziel hinzufügen</string>

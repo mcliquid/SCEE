@@ -1,0 +1,24 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="36dp"
+    android:viewportWidth="32"
+    android:viewportHeight="36">
+    <!-- white halo -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M3,1h4v1.5h22.5v17h-22.5v15.5h-4z"/>
+    <!-- pole -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M4.5,2h2v33h-2z"/>
+    <!-- flag background -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#000000"
+        android:strokeWidth="1.5"
+        android:pathData="M7,3.25h21.25v15.25h-21.25z"/>
+    <!-- checkers: 4 columns x 3 rows -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M7,3.25h5.3v5.08h-5.3zM17.6,3.25h5.3v5.08h-5.3zM12.3,8.33h5.3v5.08h-5.3zM22.9,8.33h5.35v5.08h-5.35zM7,13.41h5.3v5.09h-5.3zM17.6,13.41h5.3v5.09h-5.3z"/>
+</vector>

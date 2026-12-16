@@ -105,7 +105,7 @@ class PlaceSearchStateTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val route = PedestrianRoute(listOf(query.center, LatLon(52.6, 13.5)), 100.0, 80.0)
         var routeCalls = 0
-        val routing = PedestrianRouteState(scope) { routeCalls++; listOf(route, route.copy(distanceMeters = 120.0)) }
+        val routing = PedestrianRouteState(scope) { _, _ -> routeCalls++; listOf(route, route.copy(distanceMeters = 120.0)) }
         val search = PlaceSearchState(scope) { listOf(place) }
         try {
             routing.start(route.points.first(), route.points.last()); routing.select(1)

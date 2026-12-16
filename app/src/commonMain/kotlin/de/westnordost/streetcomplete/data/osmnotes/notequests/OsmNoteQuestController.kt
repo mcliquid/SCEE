@@ -1,6 +1,5 @@
 package de.westnordost.streetcomplete.data.osmnotes.notequests
 
-import com.russhwolf.settings.SettingsListener
 import de.westnordost.streetcomplete.ApplicationConstants
 import de.westnordost.streetcomplete.Prefs
 import de.westnordost.streetcomplete.data.osm.mapdata.BoundingBox
@@ -31,15 +30,8 @@ class OsmNoteQuestController(
     private val reallyAllNotes: Boolean get() =
         prefs.reallyAllNotes
 
-    private val settingsListener: SettingsListener
-
     private val blockedUserIds = hashSetOf<Long>()
     private val blockedUserNames = hashSetOf<String>()
-
-    // store it, or it will get GCed and thus not work
-    private val prefsListener = prefs.prefs.addStringListener(Prefs.HIDE_NOTES_BY_USERS, "") {
-        reloadBlocks()
-    }
 
     private val noteUpdatesListener = object : NotesWithEditsSource.Listener {
         override fun onUpdated(added: Collection<Note>, updated: Collection<Note>, deleted: Collection<Long>) {
@@ -77,7 +69,8 @@ class OsmNoteQuestController(
         noteSource.addListener(noteUpdatesListener)
         userLoginSource.addListener(userLoginStatusListener)
         // a lot of notes become visible/invisible if this option is changed
-        settingsListener = prefs.onAllShowNotesChanged { onInvalidated() }
+        prefs.onAllShowNotesChanged { onInvalidated() }
+        prefs.onHideNotesByUsersChanged { reloadBlocks() }
         reloadBlocks()
     }
 

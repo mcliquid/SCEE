@@ -38,34 +38,37 @@ data class PedestrianRoute(val points: List<LatLon>, val distanceMeters: Double,
 enum class RoutingError { Network, Timeout, Server, NoRoute, InvalidResponse }
 class RoutingException(val error: RoutingError) : Exception(error.name)
 
-/** Public FOSSGIS foot backend. This URL is the single configuration point for the service. */
+/** Public FOSSGIS foot backend. */
 const val PEDESTRIAN_ROUTING_BASE_URL = "https://routing.openstreetmap.de/routed-foot"
+
+enum class RoutingProfile(val baseUrl: String, val osrmProfile: String) {
+    Foot(PEDESTRIAN_ROUTING_BASE_URL, "foot"),
+    Bicycle("https://routing.openstreetmap.de/routed-bike", "bike"),
+    Car("https://routing.openstreetmap.de/routed-car", "car"),
+}
 
 class PedestrianRoutingClient(
     private val httpClient: HttpClient,
-    private val baseUrl: String = PEDESTRIAN_ROUTING_BASE_URL,
 ) {
     private val mutex = Mutex()
     private var lastRequest: TimeSource.Monotonic.ValueTimeMark? = null
     private val json = Json { ignoreUnknownKeys = true }
 
     /** Ordered positions: start, optional intermediate points, destination. */
-    suspend fun route(positions: List<LatLon>): PedestrianRoute = withContext(Dispatchers.IO) {
-        requestRoute(positions).first()
-    }
+    suspend fun route(positions: List<LatLon>, profile: RoutingProfile = RoutingProfile.Foot): PedestrianRoute =
+        withContext(Dispatchers.IO) { requestRoute(positions, profile).first() }
 
     /** The recommended route and up to two alternatives, in server recommendation order. */
-    suspend fun routes(positions: List<LatLon>): List<PedestrianRoute> = withContext(Dispatchers.IO) {
-        requestRoute(positions)
-    }
+    suspend fun routes(positions: List<LatLon>, profile: RoutingProfile = RoutingProfile.Foot): List<PedestrianRoute> =
+        withContext(Dispatchers.IO) { requestRoute(positions, profile) }
 
-    private suspend fun requestRoute(positions: List<LatLon>): List<PedestrianRoute> = mutex.withLock {
+    private suspend fun requestRoute(positions: List<LatLon>, profile: RoutingProfile): List<PedestrianRoute> = mutex.withLock {
         require(positions.size >= 2 && positions.all { it.isRoutingCoordinateValid() })
         lastRequest?.let { delay((1000 - it.elapsedNow().inWholeMilliseconds).coerceAtLeast(0)) }
         try {
             withTimeout(30_000) {
                 val coordinates = positions.joinToString(";") { "${it.longitude},${it.latitude}" }
-                val response = httpClient.get("${baseUrl.trimEnd('/')}/route/v1/foot/$coordinates") {
+                val response = httpClient.get("${profile.baseUrl.trimEnd('/')}/route/v1/${profile.osrmProfile}/$coordinates") {
                     expectSuccess = false
                     header(HttpHeaders.UserAgent, "${ApplicationConstants.HTTP_USER_AGENT} SCEE-mc-private-routing")
                     parameter("overview", "full")

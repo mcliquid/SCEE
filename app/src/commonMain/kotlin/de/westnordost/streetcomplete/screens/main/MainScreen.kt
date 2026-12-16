@@ -33,7 +33,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import de.westnordost.streetcomplete.data.routing.RoutingProfile
 import de.westnordost.streetcomplete.screens.main.map.layers.pedestrianRouteColor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -232,9 +235,12 @@ fun MainScreen(
     val layoutDirection = LocalLayoutDirection.current
     // The upper controls are 48dp high with 4dp outer padding; leave a clear gap below.
     val routeInfoTop = 76.dp
+    // Profile row is always shown; while recalculating, keep room for the previous alternatives too.
+    val routeInfoTall = routingState.routes.size > 1 ||
+        (routingState.loading && routingState.routes.isNotEmpty())
     val routeInfoMaxHeight = minOf(
         with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.35f,
-        if (routingState.routes.size > 1) 160.dp else 80.dp,
+        if (routeInfoTall) 220.dp else 132.dp,
     )
     val routeCameraTop = routeInfoTop + routeInfoMaxHeight + 12.dp +
         with(density) { WindowInsets.safeDrawing.getTop(density).toDp() }
@@ -887,9 +893,25 @@ fun MainScreen(
                 Column(Modifier.heightIn(max = routeInfoMaxHeight)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val activeProfile = routingState.pendingProfile ?: routingState.profile
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        for (profile in RoutingProfile.entries) {
+                            val selected = profile == activeProfile
+                            val label = routingProfileLabel(profile)
+                            IconButton(
+                                onClick = { routing.setProfile(profile) },
+                                modifier = Modifier.size(40.dp)
+                                    .background(if (selected) MaterialTheme.colors.primary.copy(alpha = 0.12f)
+                                        else androidx.compose.ui.graphics.Color.Transparent)
+                                    .semantics { contentDescription = label },
+                            ) {
+                                Image(painterResource(routingProfileIcon(profile)), null, Modifier.size(28.dp))
+                            }
+                        }
+                    }
                     if (routingState.loading) {
                         LinearProgressIndicator()
-                        Text(stringResource(Res.string.route_loading))
+                        Text(routingLoadingLabel(activeProfile))
                     }
                     for ((index, route) in routingState.routes.withIndex()) {
                         val questState = routeQuestStates.getOrNull(index)?.takeIf { it.points == route.points }
@@ -907,7 +929,7 @@ fun MainScreen(
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
                                     Spacer(Modifier.size(6.dp))
                                 }
-                                Text(stringResource(Res.string.route_summary, routeDistance(route.distanceMeters), routeMinutes(route.durationSeconds)),
+                                Text(routingSummaryLabel(routingState.profile, route.distanceMeters, route.durationSeconds),
                                     fontWeight = if (multiple && selected) FontWeight.Bold else FontWeight.Normal)
                             }
                             if (questState != null) {
@@ -1285,6 +1307,34 @@ fun MainScreen(
 
     //endregion
 }
+
+@Composable
+private fun routingProfileLabel(profile: RoutingProfile): String = stringResource(when (profile) {
+    RoutingProfile.Foot -> Res.string.route_profile_foot
+    RoutingProfile.Bicycle -> Res.string.route_profile_bicycle
+    RoutingProfile.Car -> Res.string.route_profile_car
+})
+
+private fun routingProfileIcon(profile: RoutingProfile) = when (profile) {
+    RoutingProfile.Foot -> Res.drawable.quest_pedestrian
+    RoutingProfile.Bicycle -> Res.drawable.quest_bicycle
+    RoutingProfile.Car -> Res.drawable.quest_car
+}
+
+@Composable
+private fun routingLoadingLabel(profile: RoutingProfile): String = stringResource(when (profile) {
+    RoutingProfile.Foot -> Res.string.route_loading
+    RoutingProfile.Bicycle -> Res.string.route_loading_bicycle
+    RoutingProfile.Car -> Res.string.route_loading_car
+})
+
+@Composable
+private fun routingSummaryLabel(profile: RoutingProfile, distanceMeters: Double, durationSeconds: Double) =
+    stringResource(when (profile) {
+        RoutingProfile.Foot -> Res.string.route_summary
+        RoutingProfile.Bicycle -> Res.string.route_summary_bicycle
+        RoutingProfile.Car -> Res.string.route_summary_car
+    }, routeDistance(distanceMeters), routeMinutes(durationSeconds))
 
 /** Reads the user's GPX track and custom geometry, as far as the settings show them. The loaders are parameters for tests. */
 internal suspend fun reloadMapExtras(

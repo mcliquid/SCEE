@@ -270,7 +270,7 @@ class RouteQuestStateTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val standard = PedestrianRoute(route, 800.0, 600.0)
         var requests = 0
-        val routing = PedestrianRouteState(scope) { requests++; listOf(standard) }
+        val routing = PedestrianRouteState(scope) { _, _ -> requests++; listOf(standard) }
         val quests = RouteQuestState(scope, source)
         scope.launch {
             routing.state.collect { state ->

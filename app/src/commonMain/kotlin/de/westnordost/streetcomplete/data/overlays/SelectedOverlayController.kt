@@ -1,6 +1,5 @@
 package de.westnordost.streetcomplete.data.overlays
 
-import com.russhwolf.settings.SettingsListener
 import de.westnordost.streetcomplete.Prefs
 import de.westnordost.streetcomplete.data.preferences.Preferences
 import de.westnordost.streetcomplete.util.Listeners
@@ -12,12 +11,13 @@ class SelectedOverlayController(
 
     private val listeners = Listeners<SelectedOverlaySource.Listener>()
 
-    /** While the setter writes prefs, ignore duplicate notifications from [settingsListener]. */
+    /** While the setter writes prefs, ignore duplicate notifications from the settings listener. */
     private var suppressSettingsNotification = false
 
-    // must have local reference because the listeners are only a weak reference
-    private val settingsListener: SettingsListener = prefs.onSelectedOverlayNameChanged {
-        if (!suppressSettingsNotification) notifySelectedOverlayChanged()
+    init {
+        prefs.onSelectedOverlayNameChanged {
+            if (!suppressSettingsNotification) notifySelectedOverlayChanged()
+        }
     }
 
     override var selectedOverlay: Overlay?

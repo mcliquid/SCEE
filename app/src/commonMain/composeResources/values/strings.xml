@@ -1971,9 +1971,16 @@
     <string name="route_stop_move_up">Move stop up</string>
     <string name="route_stop_move_down">Move stop down</string>
     <string name="route_stop_remove">Remove stop</string>
+    <string name="route_profile_foot">On foot</string>
+    <string name="route_profile_bicycle">Bicycle</string>
+    <string name="route_profile_car">Car</string>
     <string name="route_loading">Calculating walking route…</string>
+    <string name="route_loading_bicycle">Calculating bicycle route…</string>
+    <string name="route_loading_car">Calculating car route…</string>
     <string name="route_alternative">Route %1$d</string>
     <string name="route_summary">Walking route: %1$s · %2$d min</string>
+    <string name="route_summary_bicycle">Bicycle route: %1$s · %2$d min</string>
+    <string name="route_summary_car">Car route: %1$s · %2$d min</string>
     <string name="route_fix_map">Fix the map</string>
     <string name="route_no_location">No GPS position available. Wait for a location fix before requesting a route.</string>
     <string name="route_stale_location">The GPS position is outdated or invalid. Wait for a new location fix.</string>

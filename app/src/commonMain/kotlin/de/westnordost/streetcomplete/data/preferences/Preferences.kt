@@ -2,6 +2,7 @@ package de.westnordost.streetcomplete.data.preferences
 
 import androidx.compose.ui.text.intl.Locale
 import kotlin.reflect.KClass
+import com.russhwolf.settings.ObservableSettings
 import com.russhwolf.settings.SettingsListener
 import com.russhwolf.settings.boolean
 import com.russhwolf.settings.contains
@@ -20,7 +21,15 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
 
 @Mockable
-class Preferences(val prefs: SettingsWithSnapshot) {
+class Preferences(store: SettingsWithSnapshot) {
+    /** Raw store for key enumeration and import/export. */
+    val prefs: SettingsWithSnapshot = store
+    // RetainedObservableSettings keeps strong references to all active listeners so caller
+    // classes don't need to hold them manually. Previously, callers stored listeners in private
+    // unread fields to prevent garbage collection, but R8's aggressive code shrinking on Android
+    // strips away fields that are never read, causing listeners to be garbage-collected in release
+    // builds!!! (see #7448).
+    private val settings: ObservableSettings = RetainedObservableSettings(store)
     // we use this here to be able to serialize data structures like BuildingTypeAndStatus
     // which is not possible to serialize with the default method how serialization is handled
     // with polymorphism
@@ -67,7 +76,7 @@ class Preferences(val prefs: SettingsWithSnapshot) {
     fun getStringOrNull(key: String): String? = prefs.getStringOrNull(key)
     fun putString(key: String, value: String) = prefs.putString(key, value)
     fun addStringListener(key: String, default: String, callback: (String) -> Unit): SettingsListener =
-        prefs.addStringListener(key, default, callback)
+        settings.addStringListener(key, default, callback)
     fun getLong(key: String, default: Long) = prefs.getLong(key, default)
     fun putLong(key: String, value: Long) = prefs.putLong(key, value)
     fun getInt(key: String, default: Int) = prefs.getInt(key, default)
@@ -82,42 +91,45 @@ class Preferences(val prefs: SettingsWithSnapshot) {
     var overrideCountryRestrictions: Boolean by prefs.boolean(Prefs.OVERRIDE_COUNTRY_RESTRICTIONS, false)
     var showQuickSettings: Boolean by prefs.boolean(Prefs.QUICK_SETTINGS, false)
     fun onShowQuickSettingsChanged(callback: (Boolean) -> Unit): SettingsListener =
-        prefs.addBooleanListener(Prefs.QUICK_SETTINGS, false, callback)
+        settings.addBooleanListener(Prefs.QUICK_SETTINGS, false, callback)
     var showOverlaySelector: Boolean by prefs.boolean(Prefs.OVERLAY_QUICK_SELECTOR, false)
     fun onShowOverlaySelectorChanged(callback: (Boolean) -> Unit): SettingsListener =
-        prefs.addBooleanListener(Prefs.OVERLAY_QUICK_SELECTOR, false, callback)
+        settings.addBooleanListener(Prefs.OVERLAY_QUICK_SELECTOR, false, callback)
 
     fun onLocaleChanged(callback: (Locale?) -> Unit): SettingsListener =
-        prefs.addStringOrNullListener(LANGUAGE_SELECT) {
+        settings.addStringOrNullListener(LANGUAGE_SELECT) {
             callback(it?.let { Locale(it) })
         }
 
     fun onThemeChanged(callback: (Theme) -> Unit): SettingsListener =
-        prefs.addStringOrNullListener(THEME_SELECT) {
+        settings.addStringOrNullListener(THEME_SELECT) {
             callback(it?.let { Theme.valueOf(it) } ?: DEFAULT_THEME)
         }
 
     fun onAutosyncChanged(callback: (Autosync) -> Unit): SettingsListener =
-        prefs.addStringOrNullListener(AUTOSYNC) {
+        settings.addStringOrNullListener(AUTOSYNC) {
             callback(it?.let { Autosync.valueOf(it) } ?: DEFAULT_AUTOSYNC)
         }
 
     fun onResurveyIntervalsChanged(callback: (ResurveyIntervals) -> Unit): SettingsListener =
-        prefs.addStringOrNullListener(RESURVEY_INTERVALS) {
+        settings.addStringOrNullListener(RESURVEY_INTERVALS) {
             callback(it?.let { ResurveyIntervals.valueOf(it) } ?: DEFAULT_RESURVEY_INTERVALS)
         }
 
     fun onAllShowNotesChanged(callback: (Boolean) -> Unit): SettingsListener =
-        prefs.addBooleanListener(SHOW_ALL_NOTES, false, callback)
+        settings.addBooleanListener(SHOW_ALL_NOTES, false, callback)
+
+    fun onHideNotesByUsersChanged(callback: () -> Unit): SettingsListener =
+        settings.addStringListener(Prefs.HIDE_NOTES_BY_USERS, "") { callback() }
 
     fun onExpertModeChanged(callback: (Boolean) -> Unit): SettingsListener =
-        prefs.addBooleanListener(Prefs.EXPERT_MODE, false, callback)
+        settings.addBooleanListener(Prefs.EXPERT_MODE, false, callback)
 
     fun onKeepScreenOnChanged(callback: (Boolean) -> Unit): SettingsListener =
-        prefs.addBooleanListener(KEEP_SCREEN_ON, false, callback)
+        settings.addBooleanListener(KEEP_SCREEN_ON, false, callback)
 
     fun onShowZoomButtonsChanged(callback: (Boolean?) -> Unit): SettingsListener =
-        prefs.addBooleanOrNullListener(SHOW_ZOOM_BUTTONS, callback)
+        settings.addBooleanOrNullListener(SHOW_ZOOM_BUTTONS, callback)
 
     // login and user
     var userId: Long by prefs.long(OSM_USER_ID, -1)
@@ -181,7 +193,7 @@ class Preferences(val prefs: SettingsWithSnapshot) {
             ?: emptySet()
 
     fun onDisabledMessageTypesChanged(callback: () -> Unit): SettingsListener =
-        prefs.addStringOrNullListener(DISABLED_MESSAGE_TYPES) { callback() }
+        settings.addStringOrNullListener(DISABLED_MESSAGE_TYPES) { callback() }
 
     var questSelectionHintState: QuestSelectionHintState
         set(value) { prefs.putString(QUEST_SELECTION_HINT_STATE, value.name) }
@@ -189,7 +201,7 @@ class Preferences(val prefs: SettingsWithSnapshot) {
             ?: QuestSelectionHintState.NOT_SHOWN
 
     fun onQuestSelectionHintStateChanged(callback: (QuestSelectionHintState) -> Unit): SettingsListener =
-        prefs.addStringOrNullListener(QUEST_SELECTION_HINT_STATE) {
+        settings.addStringOrNullListener(QUEST_SELECTION_HINT_STATE) {
             callback(it?.let { QuestSelectionHintState.valueOf(it) } ?: QuestSelectionHintState.NOT_SHOWN)
         }
 
@@ -198,24 +210,24 @@ class Preferences(val prefs: SettingsWithSnapshot) {
         get() = prefs.getStringOrNull(WEEKLY_OSM_LAST_PUB_DATE)?.let { LocalDate.parse(it) }
 
     fun onWeeklyOsmLastPublishDateChanged(callback: () -> Unit): SettingsListener =
-        prefs.addStringOrNullListener(WEEKLY_OSM_LAST_PUB_DATE) { callback() }
+        settings.addStringOrNullListener(WEEKLY_OSM_LAST_PUB_DATE) { callback() }
 
     var weeklyOsmLastNotifiedPublishDate: LocalDate?
         set(value) { prefs.putStringOrNull(WEEKLY_OSM_LAST_NOTIFIED_PUB_DATE, value?.toString()) }
         get() = prefs.getStringOrNull(WEEKLY_OSM_LAST_NOTIFIED_PUB_DATE)?.let { LocalDate.parse(it) }
 
     fun onWeeklyOsmLastNotifiedPublishDateChanged(callback: () -> Unit): SettingsListener =
-        prefs.addStringOrNullListener(WEEKLY_OSM_LAST_NOTIFIED_PUB_DATE) { callback() }
+        settings.addStringOrNullListener(WEEKLY_OSM_LAST_NOTIFIED_PUB_DATE) { callback() }
 
     // quest & overlay UI
     var selectedEditTypePreset: Long by prefs.long(SELECTED_EDIT_TYPE_PRESET, 0L)
     var selectedOverlayName: String? by prefs.nullableString(SELECTED_OVERLAY)
 
     fun onSelectedOverlayNameChanged(callback: (String?) -> Unit): SettingsListener =
-        prefs.addStringOrNullListener(SELECTED_OVERLAY, callback)
+        settings.addStringOrNullListener(SELECTED_OVERLAY, callback)
 
     fun onSelectedEditTypePresetChanged(callback: (Long) -> Unit): SettingsListener =
-        prefs.addLongListener(SELECTED_EDIT_TYPE_PRESET, 0L, callback)
+        settings.addLongListener(SELECTED_EDIT_TYPE_PRESET, 0L, callback)
 
     fun <T> getLastPicked(serializer: KSerializer<List<T>>, key: String): List<T> =
         try {

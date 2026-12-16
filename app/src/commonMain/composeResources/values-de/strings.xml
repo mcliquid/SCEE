@@ -1582,9 +1582,16 @@ Ansonsten kannst du auch eine andere Tastatur im App Store herunterladen. Auf An
     <string name="route_stop_move_up">Stopp nach oben verschieben</string>
     <string name="route_stop_move_down">Stopp nach unten verschieben</string>
     <string name="route_stop_remove">Stopp entfernen</string>
+    <string name="route_profile_foot">Zu Fuß</string>
+    <string name="route_profile_bicycle">Fahrrad</string>
+    <string name="route_profile_car">Auto</string>
     <string name="route_loading">Fußgängerroute wird berechnet…</string>
+    <string name="route_loading_bicycle">Fahrradroute wird berechnet…</string>
+    <string name="route_loading_car">Autoroute wird berechnet…</string>
     <string name="route_alternative">Route %1$d</string>
     <string name="route_summary">Fußgängerroute: %1$s · %2$d min</string>
+    <string name="route_summary_bicycle">Fahrradroute: %1$s · %2$d min</string>
+    <string name="route_summary_car">Autoroute: %1$s · %2$d min</string>
     <string name="route_fix_map">Karte korrigieren</string>
     <string name="route_no_location">Keine GPS-Position verfügbar. Warte vor der Routenberechnung auf eine Standortbestimmung.</string>
     <string name="route_stale_location">Die GPS-Position ist veraltet oder ungültig. Warte auf eine neue Standortbestimmung.</string>

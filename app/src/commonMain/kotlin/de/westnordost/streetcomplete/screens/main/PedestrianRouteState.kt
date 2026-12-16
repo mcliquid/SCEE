@@ -4,6 +4,7 @@ import de.westnordost.streetcomplete.data.osm.mapdata.LatLon
 import de.westnordost.streetcomplete.data.routing.PedestrianRoute
 import de.westnordost.streetcomplete.data.routing.RoutingError
 import de.westnordost.streetcomplete.data.routing.RoutingException
+import de.westnordost.streetcomplete.data.routing.RoutingProfile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -34,6 +35,9 @@ data class PedestrianRouteUiState(
     val planned: RouteWaypoints? = null,
     /** A start picked on the map while no destination has been chosen yet. */
     val pendingStart: LatLon? = null,
+    val profile: RoutingProfile = RoutingProfile.Foot,
+    /** Target profile while [loading]; committed together with a successful route. */
+    val pendingProfile: RoutingProfile? = null,
 ) {
     val route: PedestrianRoute? get() = routes.getOrNull(selectedIndex)
 
@@ -44,7 +48,7 @@ data class PedestrianRouteUiState(
 /** Owned by the navigation host's ViewModel scope; survives a settings/preset round trip. */
 class PedestrianRouteState(
     private val scope: CoroutineScope,
-    private val request: suspend (List<LatLon>) -> List<PedestrianRoute>,
+    private val request: suspend (List<LatLon>, RoutingProfile) -> List<PedestrianRoute>,
 ) {
     private val mutableState = MutableStateFlow(PedestrianRouteUiState())
     val state = mutableState.asStateFlow()
@@ -53,7 +57,16 @@ class PedestrianRouteState(
 
     /** A new route from the GPS [start] to [destination], replacing any previous waypoints. */
     fun start(start: LatLon, destination: LatLon) =
-        plan(RouteWaypoints(start, emptyList(), destination, startFromLocation = true))
+        plan(RouteWaypoints(start, emptyList(), destination, startFromLocation = true), RoutingProfile.Foot)
+
+    fun setProfile(profile: RoutingProfile) {
+        val current = mutableState.value
+        if (!current.loading && profile == current.profile) return
+        if (current.loading && profile == current.pendingProfile) return
+        if (current.loading && profile == current.profile && current.pendingProfile == null) return
+        val waypoints = current.planned ?: current.waypoints ?: return
+        plan(waypoints, profile)
+    }
 
     /** "Route from here": replaces the start of an active route, otherwise only remembers it. */
     fun setStart(position: LatLon) {
@@ -90,26 +103,31 @@ class PedestrianRouteState(
         plan(planned.copy(stops = stops))
     }
 
-    private fun plan(waypoints: RouteWaypoints) {
+    private fun plan(waypoints: RouteWaypoints, profile: RoutingProfile = mutableState.value.profile) {
         job?.cancel()
         val current = ++generation
-        mutableState.value = mutableState.value.copy(loading = true, error = null, planned = waypoints)
+        mutableState.value = mutableState.value.copy(
+            loading = true, error = null, planned = waypoints, pendingProfile = profile,
+        )
         job = scope.launch {
             try {
-                val routes = request(waypoints.positions)
+                val routes = request(waypoints.positions, profile)
                 require(routes.isNotEmpty())
                 ensureActive()
                 if (generation == current) {
-                    mutableState.value = PedestrianRouteUiState(routes, waypoints = waypoints, planned = waypoints)
+                    mutableState.value = PedestrianRouteUiState(
+                        routes, waypoints = waypoints, planned = waypoints, profile = profile,
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Keep the last successful route together with its markers.
+                // Keep the last successful route together with its markers and profile.
                 if (generation == current) mutableState.value = mutableState.value.copy(
                     loading = false,
                     error = (e as? RoutingException)?.error ?: RoutingError.Network,
                     planned = mutableState.value.waypoints,
+                    pendingProfile = null,
                 )
             }
         }

@@ -144,6 +144,23 @@ class PedestrianRoutingClientTest {
         } finally { http.close() }
     }
 
+    @Test fun `routing profiles use the expected FOSSGIS paths`() = runBlocking {
+        for ((profile, suffix) in listOf(
+            RoutingProfile.Foot to "/route/v1/foot/13.3,52.5;13.4,52.6",
+            RoutingProfile.Bicycle to "/route/v1/bike/13.3,52.5;13.4,52.6",
+            RoutingProfile.Car to "/route/v1/car/13.3,52.5;13.4,52.6",
+        )) {
+            val http = HttpClient(MockEngine { request ->
+                assertTrue(request.url.toString().startsWith(profile.baseUrl))
+                assertTrue(request.url.encodedPath.endsWith(suffix))
+                respond(success)
+            })
+            try {
+                PedestrianRoutingClient(http).route(positions, profile)
+            } finally { http.close() }
+        }
+    }
+
     @Test fun `network failure is classified and cancellation propagates`() = runBlocking<Unit> {
         val failed = HttpClient(MockEngine { throw IllegalStateException("network") })
         try {

@@ -4,6 +4,7 @@ import de.westnordost.streetcomplete.data.osm.mapdata.LatLon
 import de.westnordost.streetcomplete.data.routing.PedestrianRoute
 import de.westnordost.streetcomplete.data.routing.RoutingError
 import de.westnordost.streetcomplete.data.routing.RoutingException
+import de.westnordost.streetcomplete.data.routing.RoutingProfile
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +26,7 @@ class PedestrianRouteStateTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val other = route.copy(points = listOf(start, LatLon(52.55, 13.3), end), distanceMeters = 110.0, durationSeconds = 95.0)
         var calls = 0
-        val state = PedestrianRouteState(scope) {
+        val state = PedestrianRouteState(scope) { _, _ ->
             if (++calls == 1) listOf(route, other) else throw RoutingException(RoutingError.Network)
         }
         try {
@@ -52,7 +53,7 @@ class PedestrianRouteStateTest {
     @Test fun `new request wins and removal cancels pending result`() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val pending = mutableListOf<CompletableDeferred<PedestrianRoute>>()
-        val state = PedestrianRouteState(scope) { points ->
+        val state = PedestrianRouteState(scope) { points, _ ->
             assertEquals(listOf(start, end), points)
             listOf(CompletableDeferred<PedestrianRoute>().also { pending.add(it) }.await())
         }
@@ -74,7 +75,7 @@ class PedestrianRouteStateTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         var calls = 0
         val pending = CompletableDeferred<PedestrianRoute>()
-        val state = PedestrianRouteState(scope) {
+        val state = PedestrianRouteState(scope) { _, _ ->
             when (++calls) {
                 1 -> listOf(route)
                 2 -> throw RoutingException(RoutingError.Network)
@@ -102,7 +103,7 @@ class PedestrianRouteStateTest {
     @Test fun `route here without map start needs a location and starts there`() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val requests = mutableListOf<List<LatLon>>()
-        val state = PedestrianRouteState(scope) { requests.add(it); listOf(routeThrough(it)) }
+        val state = PedestrianRouteState(scope) { it, _ -> requests.add(it); listOf(routeThrough(it)) }
         try {
             assertFalse(state.routeTo(end, currentLocation = null))
             assertTrue(requests.isEmpty())
@@ -122,7 +123,7 @@ class PedestrianRouteStateTest {
     @Test fun `route from here marks start without request and works without location`() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val requests = mutableListOf<List<LatLon>>()
-        val state = PedestrianRouteState(scope) { requests.add(it); listOf(routeThrough(it)) }
+        val state = PedestrianRouteState(scope) { it, _ -> requests.add(it); listOf(routeThrough(it)) }
         try {
             state.setStart(start)
             assertTrue(requests.isEmpty())
@@ -149,7 +150,7 @@ class PedestrianRouteStateTest {
     @Test fun `stops are appended before the destination, removed and reordered with one request`() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val requests = mutableListOf<List<LatLon>>()
-        val state = PedestrianRouteState(scope) { requests.add(it); listOf(routeThrough(it)) }
+        val state = PedestrianRouteState(scope) { it, _ -> requests.add(it); listOf(routeThrough(it)) }
         try {
             state.addStop(a)
             assertTrue(requests.isEmpty(), "no stop without an active route")
@@ -182,8 +183,8 @@ class PedestrianRouteStateTest {
     @Test fun `failed waypoint change keeps last route with its markers`() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         var fail = false
-        val state = PedestrianRouteState(scope) {
-            if (fail) throw RoutingException(RoutingError.NoRoute) else listOf(routeThrough(it))
+        val state = PedestrianRouteState(scope) { points, _ ->
+            if (fail) throw RoutingException(RoutingError.NoRoute) else listOf(routeThrough(points))
         }
         try {
             state.setStart(start)
@@ -211,7 +212,7 @@ class PedestrianRouteStateTest {
     @Test fun `late response does not overwrite newer waypoints and clear removes pending start`() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val pending = mutableListOf<Pair<List<LatLon>, CompletableDeferred<Unit>>>()
-        val state = PedestrianRouteState(scope) { points ->
+        val state = PedestrianRouteState(scope) { points, _ ->
             val gate = CompletableDeferred<Unit>()
             pending.add(points to gate)
             gate.await()
@@ -234,6 +235,41 @@ class PedestrianRouteStateTest {
             assertEquals(c, state.state.value.pendingStart)
             state.clear()
             assertEquals(PedestrianRouteUiState(), state.state.value)
+        } finally { scope.cancel() }
+    }
+
+    @Test fun `profile change recalculates waypoints and errors keep route and profile`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val requests = mutableListOf<Pair<List<LatLon>, RoutingProfile>>()
+        var failNext = false
+        val state = PedestrianRouteState(scope) { points, profile ->
+            requests.add(points to profile)
+            if (failNext) throw RoutingException(RoutingError.Network)
+            listOf(routeThrough(points).copy(distanceMeters = profile.ordinal * 100.0 + points.size))
+        }
+        try {
+            state.start(start, end)
+            assertEquals(RoutingProfile.Foot, state.state.value.profile)
+            state.addStop(a)
+            val waypoints = state.state.value.waypoints!!.positions
+            state.setProfile(RoutingProfile.Bicycle)
+            assertEquals(waypoints to RoutingProfile.Bicycle, requests.last())
+            assertEquals(RoutingProfile.Bicycle, state.state.value.profile)
+
+            val callsAfterBike = requests.size
+            state.setProfile(RoutingProfile.Bicycle)
+            assertEquals(callsAfterBike, requests.size, "re-tap active profile does not request again")
+
+            failNext = true
+            state.setProfile(RoutingProfile.Car)
+            val before = state.state.value
+            assertEquals(RoutingError.Network, state.state.value.error)
+            assertEquals(before.routes, state.state.value.routes)
+            assertEquals(RoutingProfile.Bicycle, state.state.value.profile)
+
+            failNext = false
+            state.start(start, end)
+            assertEquals(RoutingProfile.Foot, state.state.value.profile)
         } finally { scope.cancel() }
     }
 

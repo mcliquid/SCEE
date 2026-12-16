@@ -14,7 +14,7 @@ import de.westnordost.streetcomplete.data.osm.osmquests.Answer
 import de.westnordost.streetcomplete.data.osm.osmquests.QuestAction
 import de.westnordost.streetcomplete.quests.crossing.CrossingAnswer.PROHIBITED
 import de.westnordost.streetcomplete.resources.*
-import de.westnordost.streetcomplete.ui.common.dialogs.ConfirmationDialog
+import de.westnordost.streetcomplete.ui.common.dialogs.QuestAnswerConfirmationDialog
 import de.westnordost.streetcomplete.ui.common.quest.RadioGroupQuestForm
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -62,7 +62,7 @@ fun AddCrossingForm(
         itemContent = { Text(stringResource(it.text)) },    )
 
     if (confirmLeaveNote) {
-        ConfirmationDialog(
+        QuestAnswerConfirmationDialog(
             onDismissRequest = { confirmLeaveNote = false },
             onConfirmed = { on(Action.LeaveNote) },
             confirmButtonText = stringResource(Res.string.quest_leave_new_note_yes),

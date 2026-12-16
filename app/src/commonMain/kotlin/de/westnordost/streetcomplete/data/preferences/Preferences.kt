@@ -59,6 +59,7 @@ class Preferences(val prefs: SettingsWithSnapshot) {
 
     var showAllNotes: Boolean by prefs.boolean(SHOW_ALL_NOTES, false)
     var reallyAllNotes: Boolean by prefs.boolean(Prefs.REALLY_ALL_NOTES, false)
+    var skipQuestAnswerConfirmations: Boolean by prefs.boolean(Prefs.SKIP_QUEST_ANSWER_CONFIRMATIONS, false)
 
     fun getBoolean(key: String, default: Boolean) = prefs.getBoolean(key, default)
     fun putBoolean(key: String, value: Boolean) = prefs.putBoolean(key, value)

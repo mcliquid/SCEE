@@ -6,12 +6,15 @@ import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.material.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.window.DialogProperties
+import de.westnordost.streetcomplete.data.preferences.Preferences
 import de.westnordost.streetcomplete.resources.*
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 
 /** Slight specialization of an alert dialog, used in quests and overlays. Both buttons
  *  call [onDismissRequest] and the OK button additionally calls [onConfirmed]. */
@@ -29,6 +32,14 @@ fun AreYouSureDialog(
     contentColor: Color = contentColorFor(backgroundColor),
     properties: DialogProperties = DialogProperties(),
 ) {
+    val prefs: Preferences = koinInject()
+    if (prefs.shouldSkipQuestAnswerConfirmations()) {
+        LaunchedEffect(Unit) {
+            onConfirmed()
+            onDismissRequest()
+        }
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {

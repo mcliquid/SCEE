@@ -75,6 +75,8 @@ object Prefs {
     const val CREATE_NODE_SHOW_KEYBOARD = "create_node_show_keyboard"
     const val UPDATE_LOCAL_STATISTICS = "update_local_statistics"
     const val HIDE_OVERLAY_QUESTS = "hide_overlay_quests"
+    /** Skip optional "are you sure?" dialogs after selecting certain quest answers. Default off. */
+    const val SKIP_QUEST_ANSWER_CONFIRMATIONS = "skip_quest_answer_confirmations"
     const val MAIN_MENU_SWITCH_PRESETS = "main_menu_switch_presets"
     const val DISABLE_NAVIGATION_MODE = "disable_navigation_mode"
     const val TEMP_LOGGER = "temp_logger"

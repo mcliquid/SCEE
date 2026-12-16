@@ -20,6 +20,9 @@ fun MapContextMenu(
     onClickAddNode: () -> Unit,
     onClickInsertNode: () -> Unit,
     onClickRouteHere: () -> Unit,
+    onClickRouteFromHere: () -> Unit,
+    onClickAddStop: () -> Unit,
+    canAddStop: Boolean,
     onClickRemoveRoute: () -> Unit,
     canRemoveRoute: Boolean,
     isOpenLocationAvailable: Boolean,
@@ -33,8 +36,16 @@ fun MapContextMenu(
         modifier = modifier,
         offset = offset,
     ) {
+        DropdownMenuItem(onClick = { onDismissRequest(); onClickRouteFromHere() }) {
+            Text(stringResource(Res.string.route_from_here))
+        }
         DropdownMenuItem(onClick = { onDismissRequest(); onClickRouteHere() }) {
             Text(stringResource(Res.string.route_here))
+        }
+        if (canAddStop) {
+            DropdownMenuItem(onClick = { onDismissRequest(); onClickAddStop() }) {
+                Text(stringResource(Res.string.route_add_stop))
+            }
         }
         if (canRemoveRoute) {
             DropdownMenuItem(onClick = { onDismissRequest(); onClickRemoveRoute() }) {

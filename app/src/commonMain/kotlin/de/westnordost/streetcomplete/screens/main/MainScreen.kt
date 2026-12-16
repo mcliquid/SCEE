@@ -292,6 +292,7 @@ fun MainScreen(
     var shownMessage by remember { mutableStateOf<Message?>(null) }
     var showToast by remember { mutableStateOf<Toast?>(null) }
     var showMapContextMenu by remember { mutableStateOf(false) }
+    var showRouteManage by remember { mutableStateOf(false) }
     // retained while the context menu is dismissed so that it does not move during its exit animation
     var lastMapLongClick by remember { mutableStateOf<MapClick?>(null) }
     var lastQuestSolved by remember { mutableStateOf<QuestSolvedEvent?>(null) }
@@ -363,6 +364,9 @@ fun MainScreen(
             gpxTrack = gpxTrack,
             pedestrianRoutes = routingState.routes,
             selectedPedestrianRoute = routingState.selectedIndex,
+            routeStart = routingState.planned?.start ?: routingState.pendingStart,
+            routeStops = routingState.planned?.stops.orEmpty(),
+            routeDestination = routingState.planned?.destination,
             customGeoJson = customGeoJson,
             shownBottomSheet = shownBottomSheet,
             selectedEdit = sheet.shownEdit,
@@ -392,7 +396,8 @@ fun MainScreen(
     LaunchedEffect(routingState.routes) {
         routingState.routes.firstOrNull()?.let { route ->
             cameraState.showRoute(
-                ElementPolylinesGeometry(routingState.routes.map { it.points }, route.points.first()),
+                // include the picked waypoints: the line may end on a road away from them
+                ElementPolylinesGeometry(routingState.routes.map { it.points } + listOfNotNull(routingState.waypoints?.positions), route.points.first()),
                 DpPadding(left = 48.dp, right = 48.dp, top = routeCameraTop, bottom = 100.dp),
             )
         }
@@ -407,13 +412,37 @@ fun MainScreen(
 
     //region actions
 
+    /** "Route here" from the map or the search: continues from a start picked on the map, otherwise
+     *  starts at the current GPS position, which must be valid and recent. */
     fun routeHere(destination: LatLon?) {
-        val start = runCatching { location?.position?.toLatLon() }.getOrNull()
-        if (location == null) showToast = Toast.RouteNoLocation
-        else if (start == null || !start.isRoutingCoordinateValid() || routingLocationMark?.elapsedNow()?.let { it < 0.milliseconds || it > 2.minutes } != false) {
-            showToast = Toast.RouteStaleLocation
+        var start: LatLon? = null
+        if (routing.state.value.manualStart == null) {
+            start = runCatching { location?.position?.toLatLon() }.getOrNull()
+            if (location == null) { showToast = Toast.RouteNoLocation; return }
+            if (start == null || !start.isRoutingCoordinateValid() || routingLocationMark?.elapsedNow()?.let { it < 0.milliseconds || it > 2.minutes } != false) {
+                showToast = Toast.RouteStaleLocation
+                return
+            }
+        }
+        if (!viewModel.isConnected) showToast = Toast.Offline
+        else if (destination != null && destination.isRoutingCoordinateValid()) routing.routeTo(destination, start)
+    }
+
+    /** "Route from here": with an active route, recalculates it from the new start; otherwise only
+     *  marks the start until a destination is chosen. Works without a GPS fix. */
+    fun routeFromHere(position: LatLon?) {
+        if (position == null || !position.isRoutingCoordinateValid()) return
+        if (routing.state.value.planned == null) {
+            routing.setStart(position)
+            showToast = Toast.RouteStartSet
         } else if (!viewModel.isConnected) showToast = Toast.Offline
-        else if (destination != null && destination.isRoutingCoordinateValid()) routing.start(start, destination)
+        else routing.setStart(position)
+    }
+
+    fun addRouteStop(position: LatLon?) {
+        if (position == null || !position.isRoutingCoordinateValid()) return
+        if (!viewModel.isConnected) showToast = Toast.Offline
+        else routing.addStop(position)
     }
 
     fun getOffset(position: LatLon): Offset? =
@@ -901,6 +930,9 @@ fun MainScreen(
                             }
                         }
                     }
+                    if (routingState.planned != null) {
+                        TextButton(onClick = { showRouteManage = true }) { Text(stringResource(Res.string.route_manage)) }
+                    }
                 }
             }
         }
@@ -1011,8 +1043,11 @@ fun MainScreen(
         },
         onClickCreateTrack = { tracks.startRecording() },
         onClickRouteHere = { routeHere(lastMapLongClick?.position) },
+        onClickRouteFromHere = { routeFromHere(lastMapLongClick?.position) },
+        onClickAddStop = { addRouteStop(lastMapLongClick?.position) },
+        canAddStop = routingState.planned != null,
         onClickRemoveRoute = { routeQuests.setRoute(emptyList()); routing.clear() },
-        canRemoveRoute = routingState.route != null || routingState.loading,
+        canRemoveRoute = routingState.route != null || routingState.loading || routingState.pendingStart != null,
         isOpenLocationAvailable = mapAppLauncher.isAvailable(),
         onClickOpenLocation = {
             lastMapLongClick?.let { mapAppLauncher.openAt(it.position, mapState.cameraPosition.zoom) }
@@ -1113,6 +1148,22 @@ fun MainScreen(
     //endregion
 
     //region dialogs and toast popups
+
+    val managedRoute = routingState.planned
+    LaunchedEffect(managedRoute == null) { if (managedRoute == null) showRouteManage = false }
+    if (showRouteManage && managedRoute != null) {
+        RouteManageDialog(
+            waypoints = managedRoute,
+            onDismissRequest = { showRouteManage = false },
+            onPlan = { stops ->
+                showRouteManage = false
+                if (stops != managedRoute.stops) {
+                    if (!viewModel.isConnected) showToast = Toast.Offline
+                    else routing.setStops(stops)
+                }
+            },
+        )
+    }
 
     routeDownloadConfirmation?.let { request ->
         ConfirmationDialog(
@@ -1257,6 +1308,7 @@ private enum class Toast {
     NoLocation,
     RouteNoLocation,
     RouteStaleLocation,
+    RouteStartSet,
     ImpreciseNote,
     GpxLoadingError
 }
@@ -1266,6 +1318,7 @@ private val Toast.messageResource: StringResource get() =  when (this) {
     Toast.NoLocation -> Res.string.no_gps_no_quests
     Toast.RouteNoLocation -> Res.string.route_no_location
     Toast.RouteStaleLocation -> Res.string.route_stale_location
+    Toast.RouteStartSet -> Res.string.route_start_set
     Toast.ImpreciseNote -> Res.string.create_new_note_unprecise
     Toast.Offline -> Res.string.offline
     Toast.TeamModeActive -> Res.string.team_mode_active

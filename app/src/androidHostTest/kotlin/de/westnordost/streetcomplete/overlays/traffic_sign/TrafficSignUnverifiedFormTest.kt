@@ -83,6 +83,7 @@ class TrafficSignUnverifiedFormTest {
     }
 
     @Before fun setUp() {
+        opened.clear()
         Prefs.preferences = preferences
         preferences.expertMode = true
         // the signs are chosen like on the device: from the last used combinations
@@ -214,10 +215,19 @@ class TrafficSignUnverifiedFormTest {
         kotlin.test.assertFalse(isStruckThrough("foot=designated"))
         // the wiki links work on their own, without changing the choice
         for (key in listOf("segregated", "foot", "bicycle")) {
-            compose.onNode(hasContentDescription("Open OSM wiki for this tag $key") and
-                hasAnyAncestor(hasTestTag("unverified-proposal-unverified:remove:$key"))).performScrollTo().performClick()
+            removal(when (key) {
+                "segregated" -> "segregated=no"
+                "foot" -> "foot=designated"
+                else -> "bicycle=designated"
+            }).performScrollTo()
+            val before = opened.size
+            compose.onNode(
+                hasContentDescription("Open OSM wiki for this tag $key") and
+                    hasAnyAncestor(hasTestTag("unverified-proposal-unverified:remove:$key")),
+            ).performClick()
+            compose.waitForIdle()
+            kotlin.test.assertEquals(before + 1, opened.size, "wiki link for $key")
         }
-        kotlin.test.assertEquals(3, opened.size)
         kotlin.test.assertTrue(opened.all { "wiki.openstreetmap.org" in it }, opened.toString())
         removal("segregated=no").assertIsOn()
         removal("foot=designated").assertIsOff()

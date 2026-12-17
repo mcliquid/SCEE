@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import de.westnordost.osmfeatures.FeatureDictionary
+import de.westnordost.streetcomplete.ui.common.quest.LocalPinQuestAnswerBarOutsideScroll
 import de.westnordost.streetcomplete.Prefs
 import de.westnordost.streetcomplete.data.meta.CountryInfo
 import de.westnordost.streetcomplete.data.meta.IncompleteCountryInfo
@@ -138,8 +139,11 @@ class CyclewaySeparationFormTest {
         show {
             key(profile) {
                 val element = way(tags = tags)
+                // geometry of the preview only: the answer bar stays in the scroll area (see
+                // LocalPinQuestAnswerBarOutsideScroll), as in the other Robolectric form tests
                 CompositionLocalProvider(LocalQuestType provides quest, LocalElement provides element,
-                    LocalMapRotation provides -profile.rotation, LocalDensity provides Density(profile.density)) {
+                    LocalMapRotation provides -profile.rotation, LocalDensity provides Density(profile.density),
+                    LocalPinQuestAnswerBarOutsideScroll provides false) {
                     Box(Modifier.requiredWidth(profile.width.dp)) {
                         AddCyclewaySeparationForm({}, element, pGeom(), country, preferences)
                     }

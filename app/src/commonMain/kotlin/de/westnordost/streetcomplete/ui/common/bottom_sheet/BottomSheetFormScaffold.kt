@@ -240,6 +240,9 @@ fun BottomSheetFormScaffold(
                         Column(Modifier.fillMaxWidth()) {
                             Box(
                                 modifier = Modifier
+                                    // the footer is measured first: content taller than the sheet
+                                    // scrolls instead of pushing the footer (menus) out of view
+                                    .weight(1f, fill = false)
                                     .fillMaxWidth()
                                     .fadingVerticalScrollEdges(scrollState, 32.dp)
                                     .verticalScroll(scrollState),

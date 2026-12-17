@@ -171,10 +171,12 @@ fun OverlayForm(
                 )
                 OverlayContent(
                     modifier = Modifier.fillMaxWidth(),
-                    otherAnswers = { otherAnswers() + createDefaultOtherAnswers() },
                     contentPadding = contentPadding,
-                    content = content
+                    content = content,
                 )
+            },
+            footer = {
+                OverlayMoreButtonRow(otherAnswers = { otherAnswers() + createDefaultOtherAnswers() })
             },
             fab = {
                 FloatingOkButton(
@@ -194,26 +196,31 @@ fun OverlayForm(
     }
 }
 
-/** Overlay form content, i.e. content and more-button */
+/** Overlay form content (scrollable body only; more menu is in the sheet footer). */
 @Composable
 private fun OverlayContent(
     modifier: Modifier = Modifier,
-    otherAnswers: @Composable () -> List<AnswerItem> = { emptyList() },
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-    content: @Composable BoxScope.() -> Unit
+    content: @Composable BoxScope.() -> Unit,
 ) {
     ProvideTextStyle(MaterialTheme.typography.body1) {
-        Column(modifier) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(contentPadding),
-                contentAlignment = Alignment.Center,
-                content = content
-            )
-            Divider()
-            MoreButton(answers = otherAnswers)
-        }
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(contentPadding),
+            contentAlignment = Alignment.Center,
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun OverlayMoreButtonRow(
+    otherAnswers: @Composable () -> List<AnswerItem>,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Divider()
+        MoreButton(answers = otherAnswers)
     }
 }
 

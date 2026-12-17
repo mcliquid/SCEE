@@ -15,6 +15,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
 
+/** Divider and segmented answer bar (incl. „Uh…“ other-answers menu). */
+@Composable
+fun QuestAnswerButtonRow(
+    modifier: Modifier = Modifier,
+    answers: List<AnswerItem> = emptyList(),
+    otherAnswers: @Composable (() -> List<AnswerItem>)? = null,
+    showDividerAbove: Boolean = true,
+) {
+    if (answers.isEmpty() && otherAnswers == null) return
+    Column(modifier) {
+        if (showDividerAbove) Divider()
+        QuestAnswerButtonBar(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            answers = answers,
+            otherAnswers = otherAnswers,
+        )
+    }
+}
+
 /** Content area for the quest answer, i.e. [content] and/or button bar answers */
 @Composable
 fun QuestAnswerContent(
@@ -22,7 +41,9 @@ fun QuestAnswerContent(
     answers: List<AnswerItem> = emptyList(),
     otherAnswers: @Composable (() -> List<AnswerItem>)? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-    content: @Composable (BoxScope.() -> Unit)? = null
+    /** When false, only [content] is shown (button bar via [QuestAnswerButtonRow] in sheet footer). */
+    includeButtonBar: Boolean = true,
+    content: @Composable (BoxScope.() -> Unit)? = null,
 ) {
     ProvideTextStyle(MaterialTheme.typography.body1) {
         Column(modifier) {
@@ -36,14 +57,11 @@ fun QuestAnswerContent(
                     content = content
                 )
             }
-            if (content != null && (answers.isNotEmpty() || otherAnswers != null)) {
-                Divider()
-            }
-            if (answers.isNotEmpty() || otherAnswers != null) {
-                QuestAnswerButtonBar(
-                    modifier = Modifier.padding(horizontal = 8.dp),
+            if (includeButtonBar) {
+                QuestAnswerButtonRow(
                     answers = answers,
-                    otherAnswers = otherAnswers
+                    otherAnswers = otherAnswers,
+                    showDividerAbove = content != null,
                 )
             }
         }

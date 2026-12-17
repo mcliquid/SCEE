@@ -72,6 +72,8 @@ fun BottomSheetFormScaffold(
     onDismissRequest: () -> Unit,
     content: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    /** Pinned below the scrollable [content] inside the main speech bubble (e.g. quest answer bar). */
+    footer: @Composable (() -> Unit)? = null,
     /** When false, e.g. while a discard-confirmation dialog is open on top of the form. */
     keyboardDismissEnabled: Boolean = true,
     header: @Composable (() -> Unit)? = null,
@@ -227,12 +229,25 @@ fun BottomSheetFormScaffold(
                     contentPadding = PaddingValues.Zero
                 ) {
                     val scrollState = rememberScrollState()
-                    Box(
-                        modifier = Modifier
-                            .fadingVerticalScrollEdges(scrollState, 32.dp)
-                            .verticalScroll(scrollState),
-                        content = { content() }
-                    )
+                    if (footer == null) {
+                        Box(
+                            modifier = Modifier
+                                .fadingVerticalScrollEdges(scrollState, 32.dp)
+                                .verticalScroll(scrollState),
+                            content = { content() },
+                        )
+                    } else {
+                        Column(Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fadingVerticalScrollEdges(scrollState, 32.dp)
+                                    .verticalScroll(scrollState),
+                                content = { content() },
+                            )
+                            footer()
+                        }
+                    }
                 }
             }
         }

@@ -11,6 +11,7 @@ import androidx.compose.material.Icon
 import androidx.compose.material.LocalContentAlpha
 import androidx.compose.material.LocalTextStyle
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.ProvideTextStyle
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -260,6 +261,10 @@ private fun QuestForm(
         )
     }
 
+    val mergedOtherAnswers: @Composable () -> List<AnswerItem> = {
+        otherAnswers() + createDefaultOtherAnswers()
+    }
+
     BottomSheetFormScaffold(
         onDismissRequest = ::dismiss,
         keyboardDismissEnabled = !confirmDiscard,
@@ -289,7 +294,8 @@ private fun QuestForm(
         },
         fixme = if (fixme != null) { {
             ObjectFixme(text = fixme)
-        } } else null,        content = {
+        } } else null,
+        content = {
             QuestFormKeyboardLayer(
                 onSubmit = onClickOk,
                 canSubmit = { isComplete && onClickOk != null && !confirmDiscard },
@@ -297,11 +303,18 @@ private fun QuestForm(
             )
             QuestAnswerContent(
                 modifier = Modifier.fillMaxWidth(),
-                answers = answers,
-                otherAnswers = { otherAnswers() + createDefaultOtherAnswers() },
                 contentPadding = contentPadding,
+                includeButtonBar = false,
                 content = content,
             )
+        },
+        footer = {
+            ProvideTextStyle(MaterialTheme.typography.body1) {
+                QuestAnswerButtonRow(
+                    answers = answers,
+                    otherAnswers = mergedOtherAnswers,
+                )
+            }
         },
         fab = if (onClickOk != null) {
             { FloatingOkButton(visible = isComplete, onClick = onClickOk) }

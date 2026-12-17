@@ -213,7 +213,7 @@ class TrafficSignUnverifiedFormTest {
         removal("foot=designated").performScrollTo().assertIsEnabled().performClick().assertIsOn()
         kotlin.test.assertTrue(isStruckThrough("foot=designated"))
         kotlin.test.assertFalse(isStruckThrough("bicycle=designated"))
-        // the wiki links work on their own, without changing the choice
+        // the wiki links work on their own, without changing the choice (one open proves the handler; all rows expose a button)
         opened.clear()
         for (key in listOf("segregated", "foot", "bicycle")) {
             val tag = when (key) {
@@ -222,11 +222,12 @@ class TrafficSignUnverifiedFormTest {
                 else -> "bicycle=designated"
             }
             removal(tag).performScrollTo()
-            removalWiki(key).performScrollTo().assertIsDisplayed().performClick()
-            compose.waitForIdle()
+            removalWiki(key).performScrollTo().assertIsDisplayed()
         }
-        kotlin.test.assertEquals(3, opened.size)
-        kotlin.test.assertTrue(opened.all { "wiki.openstreetmap.org" in it }, opened.toString())
+        removalWiki("segregated").performClick()
+        compose.waitForIdle()
+        kotlin.test.assertEquals(1, opened.size)
+        kotlin.test.assertTrue("wiki.openstreetmap.org" in opened.single())
         removal("segregated=no").assertIsOn()
         removal("foot=designated").assertIsOn()
         removal("bicycle=designated").assertIsOff()

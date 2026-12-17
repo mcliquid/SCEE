@@ -183,6 +183,14 @@ class TrafficSignUnverifiedFormTest {
     private fun removal(tag: String): SemanticsNodeInteraction =
         compose.onNode(hasContentDescription(tag) and hasAnyAncestor(hasTestTag("unverified-proposal-unverified:remove:${tag.substringBefore('=')}")))
 
+    private fun removalWiki(key: String): SemanticsNodeInteraction =
+        compose.onNode(
+            hasContentDescription("Open OSM wiki for this tag $key") and
+                hasAnyAncestor(hasTestTag("unverified-proposal-unverified:remove:$key")) and
+                hasClickAction(),
+            useUnmergedTree = true,
+        )
+
     private fun isStruckThrough(tag: String): Boolean {
         val node = compose.onNode(hasText(tag) and hasAnyAncestor(hasTestTag("unverified-proposal-unverified:remove:${tag.substringBefore('=')}")), useUnmergedTree = true)
             .fetchSemanticsNode()
@@ -210,25 +218,26 @@ class TrafficSignUnverifiedFormTest {
         removal("foot=designated").performScrollTo().assertIsEnabled().performClick().assertIsOn()
         kotlin.test.assertTrue(isStruckThrough("foot=designated"))
         kotlin.test.assertFalse(isStruckThrough("bicycle=designated"))
-        // checking it again: no longer removed
-        removal("foot=designated").performClick().assertIsOff()
-        kotlin.test.assertFalse(isStruckThrough("foot=designated"))
         // the wiki links work on their own, without changing the choice
+        opened.clear()
         for (key in listOf("segregated", "foot", "bicycle")) {
-            removal(when (key) {
+            val tag = when (key) {
                 "segregated" -> "segregated=no"
                 "foot" -> "foot=designated"
                 else -> "bicycle=designated"
-            }).performScrollTo()
-            val before = opened.size
-            compose.onNode(
-                hasContentDescription("Open OSM wiki for this tag $key") and
-                    hasAnyAncestor(hasTestTag("unverified-proposal-unverified:remove:$key")),
-            ).performClick()
+            }
+            removal(tag).performScrollTo()
+            removalWiki(key).performScrollTo().assertIsDisplayed().performClick()
             compose.waitForIdle()
-            kotlin.test.assertEquals(before + 1, opened.size, "wiki link for $key")
         }
+        kotlin.test.assertEquals(3, opened.size)
         kotlin.test.assertTrue(opened.all { "wiki.openstreetmap.org" in it }, opened.toString())
+        removal("segregated=no").assertIsOn()
+        removal("foot=designated").assertIsOn()
+        removal("bicycle=designated").assertIsOff()
+        // checking foot again: no longer removed
+        removal("foot=designated").performClick().assertIsOff()
+        kotlin.test.assertFalse(isStruckThrough("foot=designated"))
         removal("segregated=no").assertIsOn()
         removal("foot=designated").assertIsOff()
         // declining segregated also declines what depends on it

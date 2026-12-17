@@ -190,7 +190,7 @@ class TrafficSignInternationalTest {
         val fr = catalogue("FR")
         val existing = mapOf("highway" to "residential", "traffic_sign:backward" to "FR:A1b", "traffic_sign:forward" to "FR:B9b")
         val t = TrafficSignWaySigns(parseTrafficSignValue("FR:B14[50]", fr), null).deriveWayTags(existing)
-        val result = existing.after { t.applyTo(it) }
+        val result = existing.after { t.applyAllChanges(it) }
         assertEquals("FR:A1b", result["traffic_sign:backward"])
         assertEquals("FR:B14[50]", result["traffic_sign:forward"])
     }
@@ -212,7 +212,7 @@ class TrafficSignInternationalTest {
         assertEquals(de.signs, de.selectableSigns)
         assertTrue(de.hasModifierCompatibility)
         val path = parseTrafficSignValue("DE:237", de).deriveWayTags(mapOf("highway" to "path"))
-        val result = mapOf("highway" to "path").after { path.applyTo(it) }
+        val result = mapOf("highway" to "path").after { path.applyAllChanges(it) }
         assertEquals("cycleway", result["highway"])
         assertEquals("DE:237", result["traffic_sign"])
         val ban = parseTrafficSignValue("DE:250", de).deriveWayTags(mapOf("highway" to "residential"))
@@ -287,18 +287,18 @@ class TrafficSignInternationalTest {
         val tags = mapOf("highway" to "residential", "traffic_sign" to "FR:B1")
         // both directions the same: traffic_sign
         val both = TrafficSignWaySigns.both(b9b).deriveWayTags(tags)
-        assertEquals(mapOf("highway" to "residential", "traffic_sign" to "FR:B9b"), tags.after { both.applyTo(it) })
+        assertEquals(mapOf("highway" to "residential", "traffic_sign" to "FR:B9b"), tags.after { both.applyAllChanges(it) })
         // different: per direction, the general value is removed
         val split = TrafficSignWaySigns(b9b, TrafficSignValue.NONE).deriveWayTags(tags)
         assertEquals(
             mapOf("highway" to "residential", "traffic_sign:forward" to "FR:B9b", "traffic_sign:backward" to "none"),
-            tags.after { split.applyTo(it) }
+            tags.after { split.applyAllChanges(it) }
         )
         // one direction not surveyed: it keeps what it has
         val one = TrafficSignWaySigns(b9b, null).deriveWayTags(tags)
         assertEquals(
             mapOf("highway" to "residential", "traffic_sign:forward" to "FR:B9b", "traffic_sign:backward" to "FR:B1"),
-            tags.after { one.applyTo(it) }
+            tags.after { one.applyAllChanges(it) }
         )
         // for the reversed way, the same signs per direction are swapped
         assertEquals(TrafficSignWaySigns(TrafficSignValue.NONE, b9b), TrafficSignWaySigns(b9b, TrafficSignValue.NONE).reversed())

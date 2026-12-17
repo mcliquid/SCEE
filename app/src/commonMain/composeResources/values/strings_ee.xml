@@ -1050,13 +1050,25 @@ Out of the box SCEE is configured to behave very similar to StreetComplete.</str
     <string name="traffic_sign_access_save_anyway">Save anyway</string>
     <string name="traffic_sign_overlay_none_both">No signs in both directions</string>
     <string name="traffic_sign_proposal_signs_header">Traffic signs</string>
-    <string name="traffic_sign_proposal_tags_header">Tags that follow from the signs</string>
+    <string name="traffic_sign_proposal_tags_header">Verified proposals</string>
     <string name="traffic_sign_proposal_conflict">Contradicts an existing value. Only changed if you select it.</string>
     <string name="traffic_sign_proposal_removal">Removes existing tags. Only done if you select it.</string>
     <string name="traffic_sign_proposal_changed">%1$s=%2$s (was %3$s)</string>
     <string name="traffic_sign_proposal_removed">%1$s=%2$s will be removed</string>
     <string name="traffic_sign_proposal_remaining">These existing tags stay and still allow what the sign forbids:</string>
     <string name="traffic_sign_confirm_proposals">These tags are saved together with the signs:</string>
+    <string name="traffic_sign_open_tool">Open these signs in the OSM Traffic Sign Tool</string>
+    <string name="traffic_sign_unverified_header">Unverified proposals</string>
+    <string name="traffic_sign_unverified_warning">Only apply if the situation on site matches.</string>
+    <string name="traffic_sign_unverified_label">Unverified:</string>
+    <string name="traffic_sign_unverified_blocked">Check access manually. The signs cannot resolve these restrictions.</string>
+    <string name="traffic_sign_unverified_classification">Only for ways wide enough for cars and mainly used for agriculture or forestry.</string>
+    <string name="traffic_sign_unverified_remove_header">Remove possibly outdated tags</string>
+    <string name="traffic_sign_unverified_group_title">%1$d tags together</string>
+    <string name="traffic_sign_unverified_inherit">Removing this permission makes the parent restriction apply. Check for other signs.</string>
+    <string name="traffic_sign_unverified_classification_blocked">highway=path is not proposed to be a track because of:</string>
+    <string name="traffic_sign_unverified_classification_directions">Check both directions before changing the way type.</string>
+    <string name="traffic_sign_confirmation_outdated">The proposals have changed in the meantime. Nothing was saved, please check them again.</string>
     <string name="maxspeed_overlay_title">Speed limits</string>
     <string name="maxspeed_overlay_value">Speed limit: %1$s</string>
     <string name="maxspeed_overlay_forward">In drawing direction of the way: %1$s</string>

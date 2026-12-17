@@ -17,7 +17,7 @@ class TrafficSignSelectionTest {
 
     private fun TrafficSignWayTagging.appliedTo(tags: Map<String, String>): Map<String, String> {
         val builder = StringMapChangesBuilder(tags)
-        applyTo(builder)
+        applyAllChanges(builder)
         return builder.entries.associate { it.key to it.value }
     }
 

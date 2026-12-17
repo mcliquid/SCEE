@@ -8,6 +8,7 @@ import de.westnordost.streetcomplete.osm.accessKeys
 import de.westnordost.streetcomplete.osm.traffic_sign.DirectionSelection
 import de.westnordost.streetcomplete.osm.traffic_sign.TrafficSignAccess
 import de.westnordost.streetcomplete.osm.traffic_sign.TrafficSignDirection
+import de.westnordost.streetcomplete.osm.traffic_sign.applyTo
 import de.westnordost.streetcomplete.osm.traffic_sign.TrafficSignTestData
 import de.westnordost.streetcomplete.osm.traffic_sign.WaySignSelection
 import de.westnordost.streetcomplete.osm.traffic_sign.deriveWayTags
@@ -385,7 +386,7 @@ class AddTrafficSignTypeFilterTest {
         assertNotNull(s.noneAccessWarning)
         // cancel: nothing is applied by the state; confirm: only the traffic sign is written
         val builder = StringMapChangesBuilder(tags)
-        s.tagging.applyTo(builder)
+        s.waySigns.applyTo(builder, s.confirmed)
         val changes = builder.create().changes
         assertEquals(setOf("traffic_sign"), changes.map { it.key }.toSet())
         assertEquals("none", s.waySigns.forward?.toOsmValue())

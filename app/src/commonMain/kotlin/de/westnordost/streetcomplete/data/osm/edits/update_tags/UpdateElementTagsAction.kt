@@ -42,6 +42,11 @@ data class UpdateElementTagsAction(
         val currentElement = mapDataRepository.get(originalElement.type, originalElement.id)
             ?: throw ConflictException("Element deleted")
 
+        // A confirmed group can depend on an existing restriction outside the diff.
+        if (changes.requireOriginalTags && currentElement.tags != originalElement.tags) {
+            throw ConflictException("Tags changed since confirmation")
+        }
+
         if (isGeometrySubstantiallyDifferent(originalElement, currentElement)) {
             throw ConflictException("Element geometry changed substantially")
         }

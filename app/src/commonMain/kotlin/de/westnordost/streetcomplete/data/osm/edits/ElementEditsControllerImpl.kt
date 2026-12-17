@@ -78,6 +78,7 @@ class ElementEditsControllerImpl(
                 is StringMapEntryModify -> builder[it.key] = it.value
             } }
             DISCARDABLE_TAGS.forEach { builder.remove(it) }
+            builder.requireOriginalTags = action.changes.requireOriginalTags
             UpdateElementTagsAction(action.originalElement, builder.create())
         } else
             action

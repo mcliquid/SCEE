@@ -47,6 +47,7 @@ import de.westnordost.streetcomplete.ui.common.dialogs.ConfirmDiscardDialog
 import de.westnordost.streetcomplete.ui.common.quest.AnswerItem
 import de.westnordost.streetcomplete.ui.common.quest.QuestFormKeyboardLayer
 import de.westnordost.streetcomplete.ui.common.quest.LocalElement
+import de.westnordost.streetcomplete.ui.common.quest.LocalPinQuestAnswerBarOutsideScroll
 import de.westnordost.streetcomplete.ui.common.quest.LocalLastMapClick
 import de.westnordost.streetcomplete.ui.common.quest.MapClick
 import de.westnordost.streetcomplete.ui.common.quest.elementWithoutAccessTagsFilter
@@ -101,6 +102,8 @@ fun OverlayForm(
 
     NonPredictiveBackHandler { dismiss() }
 
+    val pinAnswerBarOutsideScroll = LocalPinQuestAnswerBarOutsideScroll.current
+
     val lastMapClick = LocalLastMapClick.current
     LaunchedEffect(lastMapClick) {
         if (lastMapClick != null) {
@@ -141,6 +144,10 @@ fun OverlayForm(
         return result
     }
 
+    val mergedOtherAnswers: @Composable () -> List<AnswerItem> = {
+        otherAnswers() + createDefaultOtherAnswers()
+    }
+
     Box(
         modifier = modifier.fillMaxSize()
     ) {
@@ -172,11 +179,14 @@ fun OverlayForm(
                 OverlayContent(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = contentPadding,
+                    otherAnswers = if (pinAnswerBarOutsideScroll) null else mergedOtherAnswers,
                     content = content,
                 )
             },
-            footer = {
-                OverlayMoreButtonRow(otherAnswers = { otherAnswers() + createDefaultOtherAnswers() })
+            footer = if (pinAnswerBarOutsideScroll) {
+                { OverlayMoreButtonRow(otherAnswers = mergedOtherAnswers) }
+            } else {
+                null
             },
             fab = {
                 FloatingOkButton(
@@ -201,16 +211,31 @@ fun OverlayForm(
 private fun OverlayContent(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    otherAnswers: @Composable (() -> List<AnswerItem>)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     ProvideTextStyle(MaterialTheme.typography.body1) {
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(contentPadding),
-            contentAlignment = Alignment.Center,
-            content = content,
-        )
+        if (otherAnswers == null) {
+            Box(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .padding(contentPadding),
+                contentAlignment = Alignment.Center,
+                content = content,
+            )
+        } else {
+            Column(modifier) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(contentPadding),
+                    contentAlignment = Alignment.Center,
+                    content = content,
+                )
+                Divider()
+                MoreButton(answers = otherAnswers)
+            }
+        }
     }
 }
 

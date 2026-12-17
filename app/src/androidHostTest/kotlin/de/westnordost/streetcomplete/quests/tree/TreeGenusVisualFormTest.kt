@@ -51,6 +51,7 @@ import de.westnordost.streetcomplete.ui.common.item_select.ImageWithLabel
 import de.westnordost.streetcomplete.ui.common.item_select.ItemSelectGrid
 import de.westnordost.streetcomplete.ui.common.item_select.ItemsSelectGrid
 import de.westnordost.streetcomplete.ui.common.quest.ItemSelectQuestForm
+import de.westnordost.streetcomplete.ui.common.quest.LocalPinQuestAnswerBarOutsideScroll
 import de.westnordost.streetcomplete.ui.common.quest.LocalElement
 import de.westnordost.streetcomplete.ui.common.quest.LocalQuestType
 import de.westnordost.streetcomplete.ui.theme.AppTheme
@@ -124,12 +125,10 @@ class TreeGenusVisualFormTest {
                 AppTheme(darkTheme = false) {
 
                     CompositionLocalProvider(
-
                         LocalQuestType provides if (orchard) AddOrchardProduce() else AddTreeGenus(),
-
                         LocalElement provides if (orchard) way(tags = mapOf("landuse" to "orchard"))
                             else node(tags = mapOf("natural" to "tree")),
-
+                        LocalPinQuestAnswerBarOutsideScroll provides false,
                     ) {
 
                         if (content != null) content()

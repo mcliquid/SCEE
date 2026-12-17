@@ -27,6 +27,7 @@ import de.westnordost.streetcomplete.data.osm.osmquests.OsmElementQuestType
 import de.westnordost.streetcomplete.data.osm.osmquests.QuestAction
 import de.westnordost.streetcomplete.data.preferences.Preferences
 import de.westnordost.streetcomplete.testutils.inMemoryPrefs
+import de.westnordost.streetcomplete.testutils.performQuestFormFooterClick
 import de.westnordost.streetcomplete.testutils.pGeom
 import de.westnordost.streetcomplete.testutils.way
 import de.westnordost.streetcomplete.ui.common.bottom_sheet.LocalPersistentQuestFormCloseButton
@@ -103,11 +104,11 @@ class MarkCompletedHighwayConstructionFormTest {
 
     private fun toggle(key: String) = row(key).performScrollTo().performClick()
 
-    private fun clickYes() = compose.onNodeWithText("Yes").performScrollTo().performClick()
+    private fun clickYes() = compose.onNodeWithText("Yes").performQuestFormFooterClick()
 
     private fun clickOk() = compose.onNodeWithContentDescription("OK").performClick()
 
-    private fun clickUh() = compose.onNodeWithText("Uh\u2026").performScrollTo().performClick()
+    private fun clickUh() = compose.onNodeWithText("Uh\u2026").performQuestFormFooterClick()
 
     private fun pressBack() {
         compose.runOnIdle {

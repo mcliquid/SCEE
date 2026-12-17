@@ -28,6 +28,7 @@ import de.westnordost.streetcomplete.testutils.SnapshotMapSettings as MapSetting
 import de.westnordost.streetcomplete.data.ConflictException
 import de.westnordost.osmfeatures.FeatureDictionary
 import de.westnordost.streetcomplete.data.osm.osmquests.Action
+import de.westnordost.streetcomplete.testutils.performQuestFormFooterClick
 import de.westnordost.streetcomplete.testutils.node
 import de.westnordost.streetcomplete.testutils.way
 import de.westnordost.streetcomplete.testutils.p
@@ -178,9 +179,9 @@ class WaterwayCrossingFormTest {
             f.repo.getWayComplete(f.road.id)
         }
         show()
-        compose.onNodeWithText("Ford").performScrollTo().performClick()
+        compose.onNodeWithText("Ford").performQuestFormFooterClick()
         compose.waitUntil(10000) { started.count == 0L }
-        compose.onNodeWithText("Uh\u2026").performScrollTo().performClick()
+        compose.onNodeWithText("Uh\u2026").performQuestFormFooterClick()
         compose.onNodeWithText("Can\u2019t say\u2026").performClick()
         release.countDown()
         compose.waitUntil(10000) { compose.onAllNodesWithText("Ford").fetchSemanticsNodes().isNotEmpty() }
@@ -210,7 +211,7 @@ class WaterwayCrossingFormTest {
 
     @Test fun `uncertain answer uses existing quest action menu`() {
         show()
-        compose.onNodeWithText("Uh\u2026").performScrollTo().performClick()
+        compose.onNodeWithText("Uh\u2026").performQuestFormFooterClick()
         compose.onNodeWithText("Can\u2019t say\u2026").performClick()
         assertEquals(Action.CantSay, questAction)
         assertNull(saved)
@@ -218,7 +219,7 @@ class WaterwayCrossingFormTest {
 
     @Test fun `leave note uses existing quest action menu`() {
         show()
-        compose.onNodeWithText("Uh\u2026").performScrollTo().performClick()
+        compose.onNodeWithText("Uh\u2026").performQuestFormFooterClick()
         compose.onNodeWithText("Leave note").performClick()
         assertEquals(Action.LeaveNote, questAction)
         assertNull(saved)
@@ -226,7 +227,7 @@ class WaterwayCrossingFormTest {
 
     @Test fun `ford saves directly without preview or confirmation`() {
         show()
-        compose.onNodeWithText("Ford").performScrollTo().performClick()
+        compose.onNodeWithText("Ford").performQuestFormFooterClick()
         awaitSave()
         assertIs<CreateWaterwayFordAction>(saved)
         assertEquals(1, saveCount)
@@ -240,7 +241,7 @@ class WaterwayCrossingFormTest {
             de.westnordost.streetcomplete.data.osm.mapdata.MutableMapDataWithGeometry()
         }
         show()
-        compose.onNodeWithText("Ford").performScrollTo().performClick()
+        compose.onNodeWithText("Ford").performQuestFormFooterClick()
         awaitSave()
         assertIs<CreateWaterwayFordAction>(saved)
     }
@@ -248,7 +249,7 @@ class WaterwayCrossingFormTest {
     @Test fun `missing data is localized and never saved`() {
         every { source.getWayComplete(f.road.id) } calls { null }
         show()
-        compose.onNodeWithText("Ford").performScrollTo().performClick()
+        compose.onNodeWithText("Ford").performQuestFormFooterClick()
         awaitSave()
         compose.onNodeWithText("This crossing cannot be edited automatically.").assertExists()
         compose.onNodeWithText("Crossing way deleted", substring = true).assertDoesNotExist()
@@ -260,7 +261,7 @@ class WaterwayCrossingFormTest {
         f.data.putElement(node(2, near))
         crossing = f.crossing.copy(roadPositions = f.roadPositions.toMutableList().also { it[1] = near })
         show()
-        compose.onNodeWithText("Ford").performScrollTo().performClick()
+        compose.onNodeWithText("Ford").performQuestFormFooterClick()
         awaitSave()
         compose.onNodeWithText("The crossing is too close to an existing point.").assertExists()
         assertNull(saved)
@@ -271,7 +272,7 @@ class WaterwayCrossingFormTest {
         f.data.putElement(node(8, p(0.002, 0.000005)))
         f.data.putElement(way(30, listOf(7, 8), mapOf("highway" to "service")))
         show()
-        compose.onNodeWithText("Ford").performScrollTo().performClick()
+        compose.onNodeWithText("Ford").performQuestFormFooterClick()
         awaitSave()
         compose.onNodeWithText("There are several crossings here. Please edit manually.").assertExists()
         compose.onNodeWithText("Additional way", substring = true).assertDoesNotExist()
@@ -293,7 +294,7 @@ class WaterwayCrossingFormTest {
     private fun cuts(label: String, action: SetWaterwayStructureAction) {
         mapPosition.value = action.splits[0].pos
         show()
-        compose.onNodeWithText(label).performScrollTo().performClick()
+        compose.onNodeWithText(label).performQuestFormFooterClick()
         compose.onNodeWithText("Tap the button to split the way at the position of the crosshair.").assertExists()
         compose.onNodeWithText("Mark the start and end on the map.").assertDoesNotExist()
         compose.onNodeWithText("Save").assertDoesNotExist()
@@ -372,7 +373,7 @@ class WaterwayCrossingFormTest {
 
     @Test fun `cancelling split before cuts returns to answers without saving`() {
         show()
-        compose.onNodeWithText("Bridge").performScrollTo().performClick()
+        compose.onNodeWithText("Bridge").performQuestFormFooterClick()
         compose.onNodeWithText("Cancel").performScrollTo().performClick()
         compose.onNodeWithText("Ford").assertExists()
         assertNull(saved)

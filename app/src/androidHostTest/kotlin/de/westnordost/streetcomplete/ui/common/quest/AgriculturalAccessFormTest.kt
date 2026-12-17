@@ -37,6 +37,7 @@ import de.westnordost.streetcomplete.quests.access_restriction.AgriculturalAcces
 import de.westnordost.streetcomplete.quests.access_restriction.CheckAgriculturalAccess
 import de.westnordost.streetcomplete.quests.answerAppliedTo
 import de.westnordost.streetcomplete.testutils.inMemoryPrefs
+import de.westnordost.streetcomplete.ui.common.quest.LocalPinQuestAnswerBarOutsideScroll
 import de.westnordost.streetcomplete.testutils.pGeom
 import de.westnordost.streetcomplete.testutils.way
 import dev.mokkery.mock
@@ -91,7 +92,11 @@ class AgriculturalAccessFormTest {
         compose.setContent {
             KoinIsolatedContext(testKoin) {
                 MaterialTheme {
-                    CompositionLocalProvider(LocalQuestType provides quest, LocalElement provides element) {
+                    CompositionLocalProvider(
+                        LocalQuestType provides quest,
+                        LocalElement provides element,
+                        LocalPinQuestAnswerBarOutsideScroll provides false,
+                    ) {
                         var cantSay by remember { mutableStateOf(false) }
                         quest.Form(on = {
                             actions += it

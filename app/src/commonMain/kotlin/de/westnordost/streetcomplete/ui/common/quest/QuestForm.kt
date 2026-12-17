@@ -264,6 +264,7 @@ private fun QuestForm(
     val mergedOtherAnswers: @Composable () -> List<AnswerItem> = {
         otherAnswers() + createDefaultOtherAnswers()
     }
+    val pinAnswerBarOutsideScroll = LocalPinQuestAnswerBarOutsideScroll.current
 
     BottomSheetFormScaffold(
         onDismissRequest = ::dismiss,
@@ -304,17 +305,23 @@ private fun QuestForm(
             QuestAnswerContent(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = contentPadding,
-                includeButtonBar = false,
+                answers = answers,
+                otherAnswers = mergedOtherAnswers,
+                includeButtonBar = !pinAnswerBarOutsideScroll,
                 content = content,
             )
         },
-        footer = {
-            ProvideTextStyle(MaterialTheme.typography.body1) {
-                QuestAnswerButtonRow(
-                    answers = answers,
-                    otherAnswers = mergedOtherAnswers,
-                )
+        footer = if (pinAnswerBarOutsideScroll) {
+            {
+                ProvideTextStyle(MaterialTheme.typography.body1) {
+                    QuestAnswerButtonRow(
+                        answers = answers,
+                        otherAnswers = mergedOtherAnswers,
+                    )
+                }
             }
+        } else {
+            null
         },
         fab = if (onClickOk != null) {
             { FloatingOkButton(visible = isComplete, onClick = onClickOk) }

@@ -1,6 +1,11 @@
 package de.westnordost.streetcomplete.overlays.traffic_sign
 
 import androidx.compose.foundation.clickable
+import de.westnordost.streetcomplete.osm.traffic_sign.ProposalFamily
+import androidx.compose.ui.text.style.TextDecoration
+import de.westnordost.streetcomplete.osm.traffic_sign.TrafficSignTagConflict
+import org.jetbrains.compose.resources.StringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -79,6 +84,17 @@ import androidx.compose.runtime.produceState
 import de.westnordost.streetcomplete.osm.traffic_sign.TrafficSignAccess
 import de.westnordost.streetcomplete.osm.traffic_sign.TrafficSignWayTagging
 import de.westnordost.streetcomplete.osm.traffic_sign.TrafficSignWaySigns
+import de.westnordost.streetcomplete.osm.traffic_sign.ProposalConfidence
+import de.westnordost.streetcomplete.osm.traffic_sign.CLASSIFICATION_ID
+import de.westnordost.streetcomplete.osm.traffic_sign.trafficSignToolUrl
+import de.westnordost.streetcomplete.screens.main.bottom_sheet.osmWikiUrl
+import de.westnordost.streetcomplete.ui.ktx.tryOpenUri
+import de.westnordost.streetcomplete.osm.traffic_sign.TrafficSignNotDerived
+import de.westnordost.streetcomplete.osm.traffic_sign.unverifiedBan
+import androidx.compose.material.IconButton
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 /* The editor for the signs of both directions of a way. Shared by the traffic sign overlay and the
  * AddTrafficSignType quest, so that there is only one implementation of the picker, the images, the
@@ -123,6 +139,11 @@ class TrafficSignWayEditorState(
      *  the proposal it was made for (same fingerprint) */
     private val choiceList: List<String> = emptyList(),
     private val setChoices: (List<String>) -> Unit = {},
+    /** whether unverified proposals are shown and can be accepted */
+    val isExpertMode: Boolean = false,
+    /** set if what the user confirmed changed before it was saved, see [isStillAsConfirmed] */
+    val confirmationOutdated: Boolean = false,
+    private val setConfirmationOutdated: (Boolean) -> Unit = {},
     private val setEncoded: (TrafficSignDirection?, String) -> Unit,
 ) {
     val isEdited: Boolean get() = selection.forward.encode() != original.forward.encode() || selection.backward.encode() != original.backward.encode()
@@ -130,7 +151,12 @@ class TrafficSignWayEditorState(
 
     /* ------------------------- tags that follow from the signs: proposals ------------------------- */
 
-    val proposals: List<TagProposal> get() = tagging.proposals
+    /** the proposals that can be chosen: unverified ones only in expert mode */
+    val proposals: List<TagProposal> get() =
+        tagging.proposals.filter { isExpertMode || it.confidence == ProposalConfidence.VERIFIED }
+
+    val verifiedProposals: List<TagProposal> get() = proposals.filter { it.confidence == ProposalConfidence.VERIFIED }
+    val unverifiedProposals: List<TagProposal> get() = proposals.filter { it.confidence == ProposalConfidence.UNVERIFIED }
 
     private val choices: Map<String, Pair<String, Boolean>> get() = choiceList.mapNotNull {
         val parts = it.split(CHOICE_SEPARATOR)
@@ -143,8 +169,27 @@ class TrafficSignWayEditorState(
         choices[proposal.id]?.takeIf { it.first == proposal.fingerprint }?.second ?: proposal.isPreselected
 
     fun setProposalAccepted(proposal: TagProposal, accepted: Boolean) {
-        val others = choiceList.filter { !it.startsWith(proposal.id + CHOICE_SEPARATOR) }
-        setChoices(others + listOf(listOf(proposal.id, proposal.fingerprint, if (accepted) "1" else "0").joinToString(CHOICE_SEPARATOR)))
+        // declining an unverified proposal also declines the unverified ones that depend on it, so
+        // that they are not done unnoticed when it is chosen again. Accepting never chooses others
+        val declined = if (accepted) emptyList() else proposals.filter {
+            it.dependsOn == proposal.id && it.confidence == ProposalConfidence.UNVERIFIED
+        }
+        val changed = listOf(proposal) + declined
+        val others = choiceList.filterNot { choice -> changed.any { choice.startsWith(it.id + CHOICE_SEPARATOR) } }
+        setChoices(others + changed.map { p ->
+            listOf(p.id, p.fingerprint, if (p == proposal && accepted) "1" else "0").joinToString(CHOICE_SEPARATOR)
+        })
+        setConfirmationOutdated(false)
+    }
+
+    /** Whether saving now writes exactly what was accepted when the user pressed OK ([snapshot] =
+     *  [confirmed] at that time): the proposals may have changed in between, e.g. because the
+     *  element was updated. If not, nothing may be saved: [confirmationOutdated] is set so that the
+     *  editor says so, and the user has to look at the proposals again. */
+    fun isStillAsConfirmed(snapshot: Map<String, String>): Boolean {
+        val ok = snapshot == confirmed && tagging.confirmedChanges(snapshot).outdated.isEmpty()
+        if (!ok) setConfirmationOutdated(true)
+        return ok
     }
 
     /** id -> fingerprint of the accepted proposals: this is what is confirmed and what the engine
@@ -159,7 +204,16 @@ class TrafficSignWayEditorState(
     fun isEffective(proposal: TagProposal) = proposal in appliedProposals
 
     /** the preview for the dialog: what is not already listed as proposal */
-    val confirmationPreview: TrafficSignPreviewModel get() = tagging.toPreviewModel().copy(adjusted = emptyList(), highwayChange = null)
+    val confirmationPreview: TrafficSignPreviewModel get() {
+        val preview = tagging.toPreviewModel()
+        val notices = preview.notDerived.mapNotNull { notice ->
+            if (!isExpertMode || notice.reason != TrafficSignNotDerived.Reason.UNSUPPORTED_COMBINATION) return@mapNotNull notice
+            val directions = notice.direction?.let { listOf(it) } ?: TrafficSignDirection.entries
+            val unsupported = directions.filter { waySigns[it]?.unverifiedBan() == null }
+            if (unsupported.isEmpty()) null else notice.copy(direction = unsupported.singleOrNull())
+        }
+        return preview.copy(adjusted = emptyList(), highwayChange = null, notDerived = notices)
+    }
 
     /** Set if "no signs" is newly chosen for a direction and the way has access tags that hint at
      *  a sign (see [TrafficSignAccess]): a hint only, the answer can be saved nevertheless. An
@@ -195,18 +249,28 @@ class TrafficSignWayEditorState(
     fun applyCombination(combination: TrafficSignCombination) {
         setEncoded(TrafficSignDirection.FORWARD, combination.forward)
         setEncoded(TrafficSignDirection.BACKWARD, combination.backward)
+        forgetChoices()
     }
 
     /** [direction] = null: both */
-    internal fun set(direction: TrafficSignDirection?, selection: DirectionSelection) =
+    internal fun set(direction: TrafficSignDirection?, selection: DirectionSelection) {
         setEncoded(direction, selection.encode())
+        forgetChoices()
+    }
+
+    /** every choice is about the signs it was made for: when they change (also back to signs chosen
+     *  before, e.g. from the last used combinations), all choices are gone */
+    private fun forgetChoices() {
+        setChoices(emptyList())
+        setConfirmationOutdated(false)
+    }
 
     /** Whether the user should be asked before saving: relevant changes to other tags, replaced
      *  signs, or things that need checking. A plain new entry does not need a second confirmation. */
     val needsConfirmation: Boolean get() = needsNoneConfirmation || noneAccessWarning != null || replacedUnreadable.isNotEmpty() ||
         replacesSigns() || tagging.resolvedConflicts.any { it.key.startsWith("traffic_sign") } || tagging.unresolvedConflicts.isNotEmpty() ||
-        // a conflict or removal that the user chose, or a change of the way type
-        appliedProposals.any { it.kind != ProposalKind.NEW || it.changesWayType }
+        // a conflict or removal that the user chose, a change of the way type, or anything unverified
+        appliedProposals.any { it.kind != ProposalKind.NEW || it.changesWayType || it.confidence == ProposalConfidence.UNVERIFIED }
 
     private fun replacesSigns(): Boolean = TrafficSignDirection.entries.any { d ->
         val old = original[d]
@@ -217,11 +281,15 @@ class TrafficSignWayEditorState(
 }
 
 @Composable
-fun rememberTrafficSignWayEditorState(way: Way, catalogue: TrafficSignCatalogue): TrafficSignWayEditorState {
+fun rememberTrafficSignWayEditorState(
+    way: Way,
+    catalogue: TrafficSignCatalogue,
+    preferences: Preferences = koinInject(),
+): TrafficSignWayEditorState {
     val original = remember(way, catalogue) { WaySignSelection.of(way.tags, catalogue) }
     // the selection is saved as text (traffic_sign values), "" = not surveyed
-    var forwardEncoded by rememberSaveable { mutableStateOf(original.forward.encode()) }
-    var backwardEncoded by rememberSaveable { mutableStateOf(original.backward.encode()) }
+    var forwardEncoded by rememberSaveable(way.id, catalogue.country) { mutableStateOf(original.forward.encode()) }
+    var backwardEncoded by rememberSaveable(way.id, catalogue.country) { mutableStateOf(original.backward.encode()) }
     val selection = remember(forwardEncoded, backwardEncoded, catalogue) {
         WaySignSelection(
             DirectionSelection.decode(forwardEncoded, catalogue),
@@ -230,14 +298,27 @@ fun rememberTrafficSignWayEditorState(way: Way, catalogue: TrafficSignCatalogue)
     }
     val tagging = remember(selection, way.tags, catalogue) { selection.toWaySigns(original).deriveWayTags(way.tags) }
     val needsNone = remember(selection, way.tags, catalogue) { selection.replacesSignsWithNone(way.tags, catalogue) }
-    var choices by rememberSaveable { mutableStateOf(listOf<String>()) }
-    return TrafficSignWayEditorState(catalogue, original, selection, tagging, needsNone, way.tags, choices, { choices = it }) { direction, encoded ->
-        when (direction) {
-            TrafficSignDirection.FORWARD -> forwardEncoded = encoded
-            TrafficSignDirection.BACKWARD -> backwardEncoded = encoded
-            null -> { forwardEncoded = encoded; backwardEncoded = encoded }
-        }
-    }
+    // Preserve verified choices (including opt-outs) across recreation. Unverified consent
+    // belongs to this editor session and expires on a mode or element change.
+    var verifiedChoices by rememberSaveable(way.id) { mutableStateOf(listOf<String>()) }
+    var unverifiedChoices by remember(way, preferences.expertMode) { mutableStateOf(listOf<String>()) }
+    var outdated by rememberSaveable { mutableStateOf(false) }
+    return TrafficSignWayEditorState(
+        catalogue, original, selection, tagging, needsNone, way.tags, verifiedChoices + unverifiedChoices, { choices ->
+            verifiedChoices = choices.filterNot { it.startsWith("unverified:") }
+            unverifiedChoices = choices.filter { it.startsWith("unverified:") }
+        },
+        isExpertMode = preferences.expertMode,
+        confirmationOutdated = outdated,
+        setConfirmationOutdated = { outdated = it },
+        setEncoded = { direction, encoded ->
+            when (direction) {
+                TrafficSignDirection.FORWARD -> forwardEncoded = encoded
+                TrafficSignDirection.BACKWARD -> backwardEncoded = encoded
+                null -> { forwardEncoded = encoded; backwardEncoded = encoded }
+            }
+        },
+    )
 }
 
 /** The signs (by default for both directions, optionally per direction), the last used
@@ -263,6 +344,7 @@ fun TrafficSignWayEditor(
         if (lastPicked.isNotEmpty()) {
             LastPickedChipsRow(
                 items = lastPicked,
+                modifier = Modifier.testTag("traffic-sign-last-picked"),
                 onClick = {
                     state.applyCombination(it)
                     if (!it.isSameInBothDirections) perDirection = true
@@ -291,6 +373,18 @@ fun TrafficSignWayEditor(
                 selection = state.selection.forward,
                 hasExistingValue = !state.original.forward.isNotSurveyed(),
                 onChange = { state.set(null, it) },
+            )
+        }
+        // directly below the signs, so that it is clear which signs they belong to
+        if (state.isExpertMode && (state.unverifiedProposals.isNotEmpty() || state.tagging.unverifiedBlockedBy.isNotEmpty() ||
+                state.tagging.unverifiedClassificationBlockedBy.isNotEmpty() || state.tagging.unverifiedClassificationNeedsBothDirections)) {
+            UnverifiedProposals(state)
+        }
+        if (state.confirmationOutdated) {
+            Text(
+                stringResource(Res.string.traffic_sign_confirmation_outdated),
+                style = MaterialTheme.typography.body2,
+                color = MaterialTheme.colors.error,
             )
         }
         Row(
@@ -364,7 +458,15 @@ fun TrafficSignConfirmDialog(
                 if (showNoneWarning) Text(stringResource(Res.string.traffic_sign_overlay_confirm_none_text))
                 if (proposals.isNotEmpty()) {
                     Text(stringResource(Res.string.traffic_sign_confirm_proposals), style = MaterialTheme.typography.body2)
-                    for (p in proposals) for (change in p.changes) ChangeLine(change, p.kind)
+                    for (p in proposals) {
+                        if (p.confidence == ProposalConfidence.UNVERIFIED) {
+                            Text(stringResource(Res.string.traffic_sign_unverified_label), style = MaterialTheme.typography.caption, color = MaterialTheme.colors.error)
+                        }
+                        for (change in p.changes) ChangeLine(change, p.kind)
+                        if (p.id == CLASSIFICATION_ID) {
+                            Text(stringResource(Res.string.traffic_sign_unverified_classification), style = MaterialTheme.typography.caption)
+                        }
+                    }
                     if (remainingExceptions.isNotEmpty()) RemainingExceptions(remainingExceptions)
                 }
                 if (preview != null) TrafficSignPreview(preview)
@@ -488,9 +590,12 @@ internal fun SignsEditor(
             }
             Divider()
         }
-        // after "no signs" the signs are added to nothing
-        Button(onClick = { adding = null; showCatalogue = true }) {
-            Text(stringResource(Res.string.traffic_sign_overlay_add_main))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // after "no signs" the signs are added to nothing
+            Button(onClick = { adding = null; showCatalogue = true }) {
+                Text(stringResource(Res.string.traffic_sign_overlay_add_main))
+            }
+            signed?.value?.let { trafficSignToolUrl(it) }?.let { TrafficSignToolButton(it) }
         }
         if (isUnusual) {
             Text(
@@ -516,6 +621,23 @@ internal fun SignsEditor(
         )
     }
 }
+
+/** Opens [url] in the browser, compact like the wiki action of the tag editor */
+@Composable
+private fun OpenInBrowserButton(url: String, description: String, modifier: Modifier = Modifier) {
+    val uriHandler = LocalUriHandler.current
+    IconButton(
+        onClick = { uriHandler.tryOpenUri(url) },
+        modifier = modifier.size(48.dp).semantics { contentDescription = description },
+    ) {
+        Icon(painterResource(Res.drawable.ic_open_in_browser_24), contentDescription = null)
+    }
+}
+
+/** The signs in the OSM Traffic Sign Tool, to compare. Nothing is taken over from there. */
+@Composable
+private fun TrafficSignToolButton(url: String) =
+    OpenInBrowserButton(url, stringResource(Res.string.traffic_sign_open_tool))
 
 /** The content of a chip for a previously used combination */
 @Composable
@@ -564,9 +686,10 @@ fun TrafficSignChangesPreview(state: TrafficSignWayEditorState) {
             Text(stringResource(Res.string.traffic_sign_proposal_signs_header), style = MaterialTheme.typography.subtitle2)
             for (change in tagging.signChanges) ChangeLine(change, ProposalKind.NEW)
         }
-        if (state.proposals.isNotEmpty()) {
+        // the unverified ones are listed separately, see UnverifiedProposals
+        if (state.verifiedProposals.isNotEmpty()) {
             Text(stringResource(Res.string.traffic_sign_proposal_tags_header), style = MaterialTheme.typography.subtitle2)
-            for (p in state.proposals) {
+            for (p in state.verifiedProposals) {
                 val dependency = state.proposals.firstOrNull { it.id == p.dependsOn }
                 val enabled = dependency == null || state.isEffective(dependency)
                 Row(verticalAlignment = Alignment.Top) {
@@ -602,8 +725,145 @@ fun TrafficSignChangesPreview(state: TrafficSignWayEditorState) {
 private fun TagProposal.highwayChange(tagging: TrafficSignWayTagging): Pair<String, String>? =
     if (changesWayType) tagging.highwayChange else null
 
+/** Proposals for a combination of signs that no reviewed rule covers (see TrafficSignUnverified.kt),
+ *  only in expert mode. Never selected in advance, no "select all": each one is chosen on its own.
+ *  One checkbox may stand for several tags that are only correct together, all of them are listed. */
 @Composable
-private fun ChangeLine(change: TrafficSignTagChange, kind: ProposalKind) {
+private fun UnverifiedProposals(state: TrafficSignWayEditorState) {
+    val wikiDescription = stringResource(Res.string.tag_editor_open_osm_wiki)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // possibly outdated tags to remove are listed below the others
+        val (removals, others) = state.unverifiedProposals.partition { it.isRemovalOfOutdatedTag }
+        if (others.isNotEmpty()) {
+            Text(stringResource(Res.string.traffic_sign_unverified_header), style = MaterialTheme.typography.subtitle2, color = MaterialTheme.colors.error)
+            Text(stringResource(Res.string.traffic_sign_unverified_warning), style = MaterialTheme.typography.caption)
+        }
+        for (p in others) {
+            val label = p.changes.joinToString(", ") {
+                when (it) {
+                    is TrafficSignTagChange.Set -> "${it.key}=${it.value}"
+                    is TrafficSignTagChange.Remove -> "− ${it.key}=${it.previousValue}"
+                }
+            }
+            val isGroup = p.changes.size > 1
+            Column(Modifier.testTag("unverified-proposal-${p.id}")) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = state.isAccepted(p),
+                        onCheckedChange = { state.setProposalAccepted(p, it) },
+                        modifier = Modifier.semantics { contentDescription = label },
+                    )
+                    if (isGroup) {
+                        // one checkbox for all tags of the group: they are only correct together
+                        Text(
+                            stringResource(Res.string.traffic_sign_unverified_group_title, p.changes.size),
+                            style = MaterialTheme.typography.subtitle2,
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        ProposalChangeLine(p.changes.single(), p.kind, wikiDescription, Modifier.weight(1f))
+                    }
+                }
+                Column(Modifier.padding(start = 48.dp)) {
+                    p.direction?.let { Text(stringResource(it.label), style = MaterialTheme.typography.caption) }
+                    if (p.id == CLASSIFICATION_ID) {
+                        Text(stringResource(Res.string.traffic_sign_unverified_classification), style = MaterialTheme.typography.caption, color = MaterialTheme.colors.error)
+                    }
+                    if (isGroup) for (change in p.changes) ProposalChangeLine(change, p.kind, wikiDescription)
+                    if (p.changes.any { it is TrafficSignTagChange.Remove }) {
+                        Text(stringResource(Res.string.traffic_sign_unverified_inherit), style = MaterialTheme.typography.caption)
+                    }
+                }
+            }
+        }
+        if (removals.isNotEmpty()) {
+            Text(stringResource(Res.string.traffic_sign_unverified_remove_header), style = MaterialTheme.typography.subtitle2, color = MaterialTheme.colors.error)
+            for (p in removals) RemovalOfOutdatedTag(state, p, wikiDescription)
+        }
+        val conflicts = state.tagging.unverifiedBlockedBy.groupBy { conflict ->
+            when {
+                "conditional" in conflict.key.split(':') -> Res.string.traffic_sign_overlay_not_derived_conditional_tags_present
+                "lanes" in conflict.key.split(':') -> Res.string.traffic_sign_overlay_not_derived_lane_tags_present
+                conflict.reason == TrafficSignTagConflict.Reason.MORE_RESTRICTIVE_GENERAL_ACCESS -> Res.string.traffic_sign_overlay_conflict_more_restrictive_general_access
+                conflict.reason == TrafficSignTagConflict.Reason.ACCESS_IMPLIED_BY_HIGHWAY -> Res.string.traffic_sign_overlay_conflict_access_implied_by_highway
+                conflict.reason == TrafficSignTagConflict.Reason.DIFFERS_BY_DIRECTION -> Res.string.traffic_sign_overlay_conflict_differs_by_direction
+                else -> Res.string.traffic_sign_unverified_blocked
+            }
+        }
+        for ((reason, conflictsForReason) in conflicts) BlockedList(reason, conflictsForReason)
+        // why highway=path is not proposed to be a track although the signs would indicate one
+        BlockedList(Res.string.traffic_sign_unverified_classification_blocked, state.tagging.unverifiedClassificationBlockedBy)
+        if (state.tagging.unverifiedClassificationNeedsBothDirections) {
+            Text(stringResource(Res.string.traffic_sign_unverified_classification_directions), style = MaterialTheme.typography.caption)
+        }
+    }
+}
+
+/** see REMOVALS in TrafficSignUnverified.kt */
+private val TagProposal.isRemovalOfOutdatedTag: Boolean get() =
+    confidence == ProposalConfidence.UNVERIFIED && kind == ProposalKind.REMOVAL && family == ProposalFamily.PATH
+
+/** checked = the tag is removed. The tag is then shown struck through */
+@Composable
+private fun RemovalOfOutdatedTag(state: TrafficSignWayEditorState, p: TagProposal, wikiDescription: String) {
+    val removal = p.changes.single() as TrafficSignTagChange.Remove
+    val tag = "${removal.key}=${removal.previousValue}"
+    // e.g. foot=designated only together with segregated=*
+    val dependency = state.proposals.firstOrNull { it.id == p.dependsOn }
+    val enabled = dependency == null || state.isEffective(dependency)
+    val checked = enabled && state.isAccepted(p)
+    Row(Modifier.testTag("unverified-proposal-${p.id}"), verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = { state.setProposalAccepted(p, it) },
+            enabled = enabled,
+            modifier = Modifier.semantics { contentDescription = tag },
+        )
+        Text(
+            tag,
+            modifier = Modifier.weight(1f),
+            fontFamily = FontFamily.Monospace,
+            style = MaterialTheme.typography.body2,
+            color = if (checked) MaterialTheme.colors.error else MaterialTheme.colors.onSurface,
+            textDecoration = if (checked) TextDecoration.LineThrough else null,
+        )
+        OpenInBrowserButton(
+            osmWikiUrl(removal.key, removal.previousValue),
+            "$wikiDescription ${removal.key}",
+            Modifier.testTag("removal-wiki-${removal.key}"),
+        )
+    }
+}
+
+@Composable
+private fun BlockedList(title: StringResource, blocked: List<TrafficSignTagConflict>) {
+    if (blocked.isEmpty()) return
+    Text(stringResource(title), style = MaterialTheme.typography.caption)
+    for (c in blocked) {
+        val direction = c.direction?.let { " (${stringResource(it.label)})" }.orEmpty()
+        Text("${c.key}=${c.value}$direction", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.body2)
+    }
+}
+
+/** one tag of an unverified proposal, with its wiki page */
+@Composable
+private fun ProposalChangeLine(change: TrafficSignTagChange, kind: ProposalKind, wikiDescription: String, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        ChangeLine(change, kind, Modifier.weight(1f))
+        val value = when (change) {
+            is TrafficSignTagChange.Set -> change.value
+            is TrafficSignTagChange.Remove -> change.previousValue
+        }
+        OpenInBrowserButton(osmWikiUrl(change.key.withoutDirection(), value), "$wikiDescription ${change.key}")
+    }
+}
+
+/** e.g. mofa:forward -> mofa, for the wiki */
+private fun String.withoutDirection(): String =
+    split(':').filter { it != "forward" && it != "backward" }.joinToString(":")
+
+@Composable
+private fun ChangeLine(change: TrafficSignTagChange, kind: ProposalKind, modifier: Modifier = Modifier) {
     val text = when (change) {
         is TrafficSignTagChange.Set ->
             if (change.previousValue == null) "${change.key}=${change.value}"
@@ -612,6 +872,7 @@ private fun ChangeLine(change: TrafficSignTagChange, kind: ProposalKind) {
     }
     Text(
         text,
+        modifier = modifier,
         fontFamily = FontFamily.Monospace,
         style = MaterialTheme.typography.body2,
         color = if (kind == ProposalKind.NEW) MaterialTheme.colors.onSurface else MaterialTheme.colors.error,

@@ -28,6 +28,16 @@ enum class ProposalKind {
     REMOVAL,
 }
 
+/** How sure the derivation of a proposal is */
+enum class ProposalConfidence {
+    /** from a curated rule of WAY_RULES for exactly this combination of signs */
+    VERIFIED,
+    /** the combination is not covered by a curated rule, the proposal is put together from
+     *  reviewed parts (see TrafficSignUnverified.kt). Never pre-selected, only written if the user
+     *  confirmed exactly this proposal */
+    UNVERIFIED,
+}
+
 /** A group of changes that are only done together or not at all */
 data class TagProposal(
     /** e.g. "path", "ban", "ban:forward", "remove:bicycle" */
@@ -42,18 +52,24 @@ data class TagProposal(
     val dependsOn: String?,
     /** whether the way type (highway) is changed */
     val changesWayType: Boolean,
+    val confidence: ProposalConfidence = ProposalConfidence.VERIFIED,
+    /** what the proposal was derived from besides the changed tags: the signs (as tagged, in their
+     *  order) and the existing tags that decided about it. Part of the [fingerprint] */
+    val basis: String = "",
 ) {
-    /** Describes exactly what this proposal does to which tags with which old and new values. A
-     *  confirmation is only valid for the same fingerprint: if the tags or the values change after
-     *  the user confirmed, the proposal is a different one and needs a new confirmation. */
+    /** Describes exactly what this proposal does to which tags with which old and new values, from
+     *  which signs, and how sure it is. A confirmation is only valid for the same fingerprint: if
+     *  the signs, the tags or the values change after the user confirmed, the proposal is a
+     *  different one and needs a new confirmation. */
     val fingerprint: String get() = changes.sortedBy { it.key }.joinToString("|") {
         when (it) {
             is TrafficSignTagChange.Set -> "S ${it.key}=${it.previousValue}>${it.value}"
             is TrafficSignTagChange.Remove -> "R ${it.key}=${it.previousValue}"
         }
-    }
+    } + "|C ${confidence.name}|B $basis"
 
-    val isPreselected: Boolean get() = kind == ProposalKind.NEW && family != ProposalFamily.ZONE
+    val isPreselected: Boolean get() =
+        confidence == ProposalConfidence.VERIFIED && kind == ProposalKind.NEW && family != ProposalFamily.ZONE
 }
 
 private val ZONE_KEYS = setOf("maxspeed", "zone:maxspeed")
@@ -72,6 +88,8 @@ private fun scopeId(direction: TrafficSignDirection?) = direction?.let { ":${it.
 internal fun buildProposals(
     changes: List<TrafficSignTagChange>,
     familiesOf: (TrafficSignDirection?) -> Set<ProposalFamily>,
+    /** the basis (see [TagProposal.basis]) of a proposal for this direction (null: both) */
+    basisOf: (TrafficSignDirection?) -> String = { "" },
 ): List<TagProposal> {
     val path = ArrayList<TrafficSignTagChange>()
     val zone = ArrayList<TrafficSignTagChange>()
@@ -102,21 +120,35 @@ internal fun buildProposals(
             path.any { it is TrafficSignTagChange.Set && it.previousValue != null && it.key != "highway" } -> ProposalKind.CONFLICT
             else -> ProposalKind.NEW
         }
-        result.add(TagProposal("path", kind, ProposalFamily.PATH, null, path, null, path.any { it.key == "highway" }))
+        result.add(TagProposal("path", kind, ProposalFamily.PATH, null, path, null, path.any { it.key == "highway" }, basis = basisOf(null)))
     }
     if (zone.isNotEmpty()) {
         val kind = if (zone.any { it is TrafficSignTagChange.Set && it.previousValue != null }) ProposalKind.CONFLICT else ProposalKind.NEW
-        result.add(TagProposal("zone", kind, ProposalFamily.ZONE, null, zone, null, false))
+        result.add(TagProposal("zone", kind, ProposalFamily.ZONE, null, zone, null, false, basis = basisOf(null)))
+    }
+    // Moving a general value to one direction (or the reverse) is a single edit.
+    // Removing only the override can change access on the untouched side of the way.
+    val setKeys = banSets.values.flatten().map { it.key.substringBefore(':') }.toSet()
+    val moved = removals.filter { it.second.key.substringBefore(':') in setKeys }
+    if (moved.isNotEmpty()) {
+        val group = banSets.values.flatten() + moved.map { it.second }
+        result.add(TagProposal("ban:directions", ProposalKind.CONFLICT, ProposalFamily.BAN, null,
+            group, null, false, basis = basisOf(null)))
+        for ((scope, removal) in removals - moved.toSet()) {
+            result.add(TagProposal("remove:${removal.key}", ProposalKind.REMOVAL, ProposalFamily.BAN,
+                scope, listOf(removal), "ban:directions", false, basis = basisOf(scope)))
+        }
+        return result
     }
     val banIds = HashMap<TrafficSignDirection?, String>()
     for ((scope, sets) in banSets) {
         val id = "ban" + scopeId(scope)
         banIds[scope] = id
         val kind = if (sets.any { it is TrafficSignTagChange.Set && it.previousValue != null }) ProposalKind.CONFLICT else ProposalKind.NEW
-        result.add(TagProposal(id, kind, ProposalFamily.BAN, scope, sets, null, false))
+        result.add(TagProposal(id, kind, ProposalFamily.BAN, scope, sets, null, false, basis = basisOf(scope)))
     }
     for ((scope, removal) in removals) {
-        result.add(TagProposal("remove:${removal.key}", ProposalKind.REMOVAL, ProposalFamily.BAN, scope, listOf(removal), banIds[scope], false))
+        result.add(TagProposal("remove:${removal.key}", ProposalKind.REMOVAL, ProposalFamily.BAN, scope, listOf(removal), banIds[scope], false, basis = basisOf(scope)))
     }
     return result
 }
@@ -133,10 +165,14 @@ class ConfirmedChanges(
     /** removals that are not done below a ban that is done: tags that still allow what the ban
      *  forbids. To be shown to the user */
     val remainingExceptions: List<TrafficSignTagChange.Remove>,
+    /** ids of confirmed proposals that are not done because there is no such proposal (with this
+     *  fingerprint) any more: the signs or the tags changed since the user confirmed */
+    val outdated: List<String> = emptyList(),
 )
 
 /** [confirmed]: id → fingerprint of the proposals the user accepted. null: the default, that is
- *  exactly the proposals that only add tags ([ProposalKind.NEW]) */
+ *  exactly the verified proposals that only add tags ([TagProposal.isPreselected]). An unverified
+ *  proposal is only ever done with an explicit confirmation */
 fun TrafficSignWayTagging.confirmedChanges(confirmed: Map<String, String>? = null): ConfirmedChanges {
     val applied = ArrayList<TrafficSignTagChange>(signChanges)
     val appliedIds = HashSet<String>()
@@ -148,18 +184,37 @@ fun TrafficSignWayTagging.confirmedChanges(confirmed: Map<String, String>? = nul
             applied.addAll(p.changes)
         }
     }
+    val selected = proposals.filter { it.id in appliedIds }
+    if (!consistentAccess(selected, applied)) {
+        return ConfirmedChanges(signChanges, proposals, emptyList(), appliedIds.toList())
+    }
     val skipped = proposals.filter { it.id !in appliedIds }
-    val remaining = skipped.filter { it.kind == ProposalKind.REMOVAL && it.family == ProposalFamily.BAN && (it.dependsOn == null || it.dependsOn in appliedIds) }
+    val remaining = skipped.filter {
+        it.confidence == ProposalConfidence.VERIFIED && it.kind == ProposalKind.REMOVAL &&
+            it.family == ProposalFamily.BAN && (it.dependsOn == null || it.dependsOn in appliedIds)
+    }
         .flatMap { it.changes.filterIsInstance<TrafficSignTagChange.Remove>() }
-    return ConfirmedChanges(applied, skipped, remaining)
+    val outdated = confirmed.orEmpty().filter { (id, fingerprint) -> proposals.none { it.id == id && it.fingerprint == fingerprint } }.keys.toList()
+    return ConfirmedChanges(applied, skipped, remaining, outdated)
 }
 
 /** The changes written for the given confirmation */
-fun TrafficSignWayTagging.applyConfirmed(tags: Tags, confirmed: Map<String, String>? = null) {
-    for (change in confirmedChanges(confirmed).applied) {
+internal fun TrafficSignWayTagging.applyConfirmed(tags: Tags, confirmed: Map<String, String>? = null): ConfirmedChanges {
+    val result = confirmedChanges(confirmed)
+    if (proposals.any { it.confidence == ProposalConfidence.UNVERIFIED && it !in result.skipped }) {
+        tags.requireOriginalTags = true
+    }
+    for (change in result.applied) {
         when (change) {
             is TrafficSignTagChange.Set -> tags[change.key] = change.value
             is TrafficSignTagChange.Remove -> tags.remove(change.key)
         }
     }
+    return result
 }
+
+/** The one way to write signs and confirmed proposals to a way, for quest and overlay alike:
+ *  everything is derived again from [tags] as they are at the time of writing, and a proposal is
+ *  only written if the user confirmed exactly this one (same id and fingerprint) */
+fun TrafficSignWaySigns.applyTo(tags: Tags, confirmed: Map<String, String>?): ConfirmedChanges =
+    deriveWayTags(tags).applyConfirmed(tags, confirmed)

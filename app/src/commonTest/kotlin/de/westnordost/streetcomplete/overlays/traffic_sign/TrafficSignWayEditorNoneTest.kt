@@ -9,6 +9,7 @@ import de.westnordost.streetcomplete.osm.traffic_sign.TrafficSignDirection
 import de.westnordost.streetcomplete.osm.traffic_sign.TrafficSignTestData
 import de.westnordost.streetcomplete.osm.traffic_sign.TrafficSignValue
 import de.westnordost.streetcomplete.osm.traffic_sign.WaySignSelection
+import de.westnordost.streetcomplete.osm.traffic_sign.applyTo
 import de.westnordost.streetcomplete.osm.traffic_sign.deriveWayTags
 import de.westnordost.streetcomplete.osm.traffic_sign.parseDE
 import kotlin.test.Test
@@ -54,7 +55,8 @@ class TrafficSignWayEditorNoneTest {
 
         fun result(): Map<String, String> {
             val builder = StringMapChangesBuilder(tags)
-            state.tagging.applyTo(builder)
+            // what the forms save
+            state.waySigns.applyTo(builder, state.confirmed)
             val m = tags.toMutableMap()
             for (c in builder.create().changes) {
                 when (c) {

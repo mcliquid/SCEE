@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import de.westnordost.streetcomplete.data.osm.geometry.ElementGeometry
 import de.westnordost.streetcomplete.data.osm.mapdata.Element
 import de.westnordost.streetcomplete.data.osm.mapdata.Way
@@ -45,10 +45,13 @@ fun AddTrafficSignTypeForm(
         }
         is TrafficSignCatalogueState.Ready -> {
             val state = rememberTrafficSignWayEditorState(element as Way, s.catalogue)
-            var confirm by rememberSaveable { mutableStateOf(false) }
-            fun answer() {
+            // what was accepted when OK was pressed; the confirmation dialog is shown while it is set
+            var snapshot by remember { mutableStateOf<Map<String, String>?>(null) }
+            fun answer(confirmed: Map<String, String>) {
+                // only what is still exactly as the user saw it
+                if (!state.isStillAsConfirmed(confirmed)) return
                 state.rememberPicked(preferences)
-                on(Answer(TrafficSignAnswer(state.waySigns, state.confirmed)))
+                on(Answer(TrafficSignAnswer(state.waySigns, confirmed)))
             }
 
             QuestForm(
@@ -56,11 +59,11 @@ fun AddTrafficSignTypeForm(
                 isComplete = state.isEdited,
                 hasChanges = state.hasChanges,
                 // a plain new entry is saved directly
-                onClickOk = { if (state.needsConfirmation) confirm = true else answer() },
+                onClickOk = { if (state.needsConfirmation) snapshot = state.confirmed else answer(state.confirmed) },
             ) {
                 TrafficSignWayEditor(state, geometry)
             }
-            if (confirm) {
+            snapshot?.let { confirmed ->
                 TrafficSignConfirmDialog(
                     showNoneWarning = state.needsNoneConfirmation,
                     preview = state.confirmationPreview,
@@ -69,9 +72,9 @@ fun AddTrafficSignTypeForm(
                     proposals = state.appliedProposals,
                     remainingExceptions = state.confirmedChanges.remainingExceptions,
                     // nothing is saved when the tag editor is opened
-                    onEditTags = { confirm = false; on(Action.EditTags) },
-                    onCancel = { confirm = false },
-                    onConfirm = { confirm = false; answer() },
+                    onEditTags = { snapshot = null; on(Action.EditTags) },
+                    onCancel = { snapshot = null },
+                    onConfirm = { snapshot = null; answer(confirmed) },
                 )
             }
         }

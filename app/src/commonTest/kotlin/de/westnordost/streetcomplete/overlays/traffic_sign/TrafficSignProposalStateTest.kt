@@ -11,6 +11,7 @@ import de.westnordost.streetcomplete.osm.traffic_sign.TrafficSignDirection
 import de.westnordost.streetcomplete.osm.traffic_sign.TrafficSignTestData
 import de.westnordost.streetcomplete.osm.traffic_sign.WaySignSelection
 import de.westnordost.streetcomplete.osm.traffic_sign.applyConfirmed
+import de.westnordost.streetcomplete.osm.traffic_sign.applyTo
 import de.westnordost.streetcomplete.osm.traffic_sign.deriveWayTags
 import de.westnordost.streetcomplete.osm.traffic_sign.parseDE
 import de.westnordost.streetcomplete.quests.answerAppliedTo
@@ -61,7 +62,7 @@ class TrafficSignProposalStateTest {
         fun result(): Map<String, String> {
             val builder = StringMapChangesBuilder(tags)
             val s = state
-            s.tagging.applyConfirmed(builder, s.confirmed)
+            s.waySigns.applyTo(builder, s.confirmed)
             return apply(tags, builder)
         }
     }

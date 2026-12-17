@@ -15,8 +15,7 @@ import de.westnordost.streetcomplete.osm.Tags
 import de.westnordost.streetcomplete.osm.traffic_sign.TrafficSignAccess
 import de.westnordost.streetcomplete.osm.traffic_sign.TrafficSignWayCountry
 import de.westnordost.streetcomplete.osm.traffic_sign.TrafficSignWaySigns
-import de.westnordost.streetcomplete.osm.traffic_sign.applyConfirmed
-import de.westnordost.streetcomplete.osm.traffic_sign.deriveWayTags
+import de.westnordost.streetcomplete.osm.traffic_sign.applyTo
 import de.westnordost.streetcomplete.osm.traffic_sign.isWayInGermany
 import de.westnordost.streetcomplete.osm.traffic_sign.needsTrafficSignSurvey
 import de.westnordost.streetcomplete.osm.traffic_sign.trafficSignWayCountry
@@ -119,8 +118,9 @@ class AddTrafficSignType(
         // The tags may have changed since the form was shown. Everything is derived from the current
         // tags; if nothing is left to change, the tags are left alone.
         // The proposals are derived again from the tags as they are now. A proposal is only written if
-        // the user confirmed exactly this one: if tags or values changed since, it is left out.
-        answer.signs.deriveWayTags(tags).applyConfirmed(tags, answer.confirmed)
+        // the user confirmed exactly this one: if signs, tags or values changed since, it is left out.
+        // The same path as the traffic sign overlay.
+        answer.signs.applyTo(tags, answer.confirmed)
     }
 
     companion object {

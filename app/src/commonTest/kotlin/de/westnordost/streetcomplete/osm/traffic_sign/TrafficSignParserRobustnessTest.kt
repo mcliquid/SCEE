@@ -115,7 +115,7 @@ class TrafficSignParserRobustnessTest {
         val original = WaySignSelection.of(tags, catalogue)
         val selection = edits.fold(original) { s, (d, sel) -> s.with(d, sel) }
         val builder = StringMapChangesBuilder(tags)
-        selection.toWaySigns(original).deriveWayTags(tags).applyTo(builder)
+        selection.toWaySigns(original).deriveWayTags(tags).applyAllChanges(builder)
         val m = tags.toMutableMap()
         for (c in builder.create().changes) when (c) {
             is StringMapEntryAdd -> m[c.key] = c.value

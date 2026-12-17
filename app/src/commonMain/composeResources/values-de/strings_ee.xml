@@ -845,13 +845,25 @@
     <string name="traffic_sign_access_save_anyway">Trotzdem speichern</string>
     <string name="traffic_sign_overlay_none_both">Keine Schilder in beiden Richtungen</string>
     <string name="traffic_sign_proposal_signs_header">Verkehrszeichen</string>
-    <string name="traffic_sign_proposal_tags_header">Tags, die sich aus den Schildern ergeben</string>
+    <string name="traffic_sign_proposal_tags_header">Geprüfte Vorschläge</string>
     <string name="traffic_sign_proposal_conflict">Widerspricht einem vorhandenen Wert. Wird nur geändert, wenn du es auswählst.</string>
     <string name="traffic_sign_proposal_removal">Entfernt vorhandene Tags. Wird nur gemacht, wenn du es auswählst.</string>
     <string name="traffic_sign_proposal_changed">%1$s=%2$s (bisher %3$s)</string>
     <string name="traffic_sign_proposal_removed">%1$s=%2$s wird entfernt</string>
     <string name="traffic_sign_proposal_remaining">Diese vorhandenen Tags bleiben und erlauben weiterhin, was das Schild verbietet:</string>
     <string name="traffic_sign_confirm_proposals">Diese Tags werden zusammen mit den Schildern gespeichert:</string>
+    <string name="traffic_sign_open_tool">Diese Schilder im OSM Traffic Sign Tool öffnen</string>
+    <string name="traffic_sign_unverified_header">Ungeprüfte Vorschläge</string>
+    <string name="traffic_sign_unverified_warning">Nur übernehmen, wenn die Situation vor Ort dazu passt.</string>
+    <string name="traffic_sign_unverified_label">Ungeprüft:</string>
+    <string name="traffic_sign_unverified_blocked">Zugang manuell prüfen. Diese Einschränkungen sind mit den Schildern nicht eindeutig auflösbar.</string>
+    <string name="traffic_sign_unverified_classification">Nur für ausreichend breite Wege mit überwiegend land- oder forstwirtschaftlicher Nutzung.</string>
+    <string name="traffic_sign_unverified_remove_header">Möglicherweise veraltete Tags entfernen</string>
+    <string name="traffic_sign_unverified_group_title">%1$d Tags gemeinsam</string>
+    <string name="traffic_sign_unverified_inherit">Ohne diese Freigabe gilt das übergeordnete Verbot. Weitere Schilder prüfen.</string>
+    <string name="traffic_sign_unverified_classification_blocked">highway=path wird nicht als track vorgeschlagen wegen:</string>
+    <string name="traffic_sign_unverified_classification_directions">Wegtyp nur bei übereinstimmenden Angaben in beiden Richtungen ändern.</string>
+    <string name="traffic_sign_confirmation_outdated">Die Vorschläge haben sich inzwischen geändert. Es wurde nichts gespeichert, bitte erneut prüfen.</string>
     <string name="quest_is_sidepath_road_metadata_title">Welcher Straße ist dieser Begleitweg zugeordnet?</string>
     <string name="quest_is_sidepath_road_metadata_hint">Für Wege, die bereits als Begleitweg (is_sidepath=yes) erfasst sind: Straße auswählen, entlang derer der Weg verläuft. Straßenklasse → is_sidepath:of, Straßenname → is_sidepath:of:name.</string>
     <string name="quest_is_sidepath_road_metadata_not_sidepath">Kein straßenbegleitender Weg</string>

@@ -5,11 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
-import de.westnordost.streetcomplete.osm.traffic_sign.applyConfirmed
+import de.westnordost.streetcomplete.osm.traffic_sign.applyTo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapChangesBuilder
@@ -60,11 +60,15 @@ private fun TrafficSignOverlayFormContent(
 ) {
     val state = rememberTrafficSignWayEditorState(way, catalogue)
     val preferences: Preferences = koinInject()
-    var confirmNone by rememberSaveable { mutableStateOf(false) }
+    // what was accepted when OK was pressed; the confirmation dialog is shown while it is set
+    var snapshot by remember { mutableStateOf<Map<String, String>?>(null) }
 
-    fun confirm() {
+    fun confirm(confirmed: Map<String, String>) {
+        // only what is still exactly as the user saw it
+        if (!state.isStillAsConfirmed(confirmed)) return
         val changes = StringMapChangesBuilder(way.tags)
-        state.tagging.applyConfirmed(changes, state.confirmed)
+        // derived again from the tags it is written to, like the quest does
+        state.waySigns.applyTo(changes, confirmed)
         state.rememberPicked(preferences)
         updateElementTagsActionOrNull(way, changes.create())?.let { on(Edit(it)) }
     }
@@ -74,7 +78,7 @@ private fun TrafficSignOverlayFormContent(
         isComplete = state.isEdited,
         hasChanges = state.hasChanges,
         onClickOk = {
-            if (state.needsConfirmation) confirmNone = true else confirm()
+            if (state.needsConfirmation) snapshot = state.confirmed else confirm(state.confirmed)
         },
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -82,7 +86,7 @@ private fun TrafficSignOverlayFormContent(
         }
     }
 
-    if (confirmNone) {
+    snapshot?.let { confirmed ->
         TrafficSignConfirmDialog(
             showNoneWarning = state.needsNoneConfirmation,
             preview = state.confirmationPreview,
@@ -91,9 +95,9 @@ private fun TrafficSignOverlayFormContent(
             proposals = state.appliedProposals,
             remainingExceptions = state.confirmedChanges.remainingExceptions,
             // nothing is saved when the tag editor is opened
-            onEditTags = { confirmNone = false; on(Action.EditTags) },
-            onCancel = { confirmNone = false },
-            onConfirm = { confirmNone = false; confirm() },
+            onEditTags = { snapshot = null; on(Action.EditTags) },
+            onCancel = { snapshot = null },
+            onConfirm = { snapshot = null; confirm(confirmed) },
         )
     }
 }

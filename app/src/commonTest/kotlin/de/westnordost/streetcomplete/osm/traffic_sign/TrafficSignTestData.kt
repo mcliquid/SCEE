@@ -39,3 +39,15 @@ object TrafficSignTestData {
 }
 
 fun parseDE(value: String): TrafficSignValue = parseTrafficSignValue(value, TrafficSignTestData.catalogueDE)
+
+/** Test only: writes the complete verified derivation ([TrafficSignWayTagging.changes]) without any
+ *  confirmation, to check what the rules derive. The app only writes through
+ *  [TrafficSignWaySigns.applyTo] / [applyConfirmed], which need a confirmation for each proposal. */
+fun TrafficSignWayTagging.applyAllChanges(tags: de.westnordost.streetcomplete.osm.Tags) {
+    for (change in changes) {
+        when (change) {
+            is TrafficSignTagChange.Set -> tags[change.key] = change.value
+            is TrafficSignTagChange.Remove -> tags.remove(change.key)
+        }
+    }
+}

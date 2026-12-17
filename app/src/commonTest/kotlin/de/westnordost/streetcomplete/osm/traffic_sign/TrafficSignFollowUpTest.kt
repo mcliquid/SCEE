@@ -22,7 +22,7 @@ class TrafficSignFollowUpTest {
 
     private fun apply(tags: Map<String, String>, tagging: TrafficSignWayTagging): Map<String, String> {
         val builder = StringMapChangesBuilder(tags)
-        tagging.applyTo(builder)
+        tagging.applyAllChanges(builder)
         val m = tags.toMutableMap()
         for (c in builder.create().changes) {
             when (c) {

@@ -204,10 +204,33 @@ class TrafficSignProposalsTest {
         assertEquals("no", apply(tagsLater, later, confirmAll(later))["vehicle"])
     }
 
-    @Test fun `the proposal ids are stable, the fingerprint names old and new values`() {
+    @Test fun `the proposal ids are stable, the fingerprint names old and new values, signs and confidence`() {
         val t = signs("DE:250").deriveWayTags(tagsOf(road, "vehicle" to "yes"))
-        assertEquals("S vehicle=yes>no", t.proposals.single().fingerprint)
-        assertEquals("S vehicle=null>no", signs("DE:250").deriveWayTags(tagsOf(road)).proposals.single().fingerprint)
+        assertEquals("S vehicle=yes>no|C VERIFIED|B F=DE:250;B=DE:250|X ", t.proposals.single().fingerprint)
+        assertEquals("S vehicle=null>no|C VERIFIED|B F=DE:250;B=DE:250|X ", signs("DE:250").deriveWayTags(tagsOf(road)).proposals.single().fingerprint)
+        // a doubt about another tag is part of it too
+        assertEquals(
+            "S vehicle=null>no|C VERIFIED|B F=DE:250;B=DE:250|X taxi=yes",
+            signs("DE:250").deriveWayTags(tagsOf(road, "taxi" to "yes")).proposals.single().fingerprint
+        )
+    }
+
+    @Test fun `a confirmation is not valid for other signs, also with the same changes`() {
+        val tags = tagsOf("highway" to "path")
+        // DE:241-30 and DE:241-31 lead to exactly the same tags
+        val shown = signs("DE:241-30").deriveWayTags(tags)
+        val confirmed = confirmAll(shown)
+        val now = signs("DE:241-31").deriveWayTags(tags)
+        assertEquals(shown.proposals.single().changes, now.proposals.single().changes)
+        val c = now.confirmedChanges(confirmed)
+        assertEquals(listOf("path"), c.outdated)
+        assertEquals(now.signChanges, c.applied)
+        // the signs are saved nevertheless, nothing else
+        assertEquals(tagsOf("highway" to "path", "traffic_sign" to "DE:241-31"), apply(tags, now, confirmed))
+        // also in one direction only: only the signs of that direction count
+        val fwShown = signs("DE:241-30", null).deriveWayTags(tags)
+        val fwNow = signs("DE:241-31", null).deriveWayTags(tags)
+        assertEquals(listOf("path"), fwNow.confirmedChanges(confirmAll(fwShown)).outdated)
     }
 
     /* ------------------------------------------ consistency ------------------------------------------ */
@@ -272,7 +295,7 @@ class TrafficSignProposalsTest {
         for ((s, tags) in situations) {
             val t = s.deriveWayTags(tags)
             val builder = StringMapChangesBuilder(tags)
-            t.applyTo(builder)
+            t.applyAllChanges(builder)
             val full = tags.toMutableMap().also { m ->
                 for (c in builder.create().changes) when (c) {
                     is StringMapEntryAdd -> m[c.key] = c.value

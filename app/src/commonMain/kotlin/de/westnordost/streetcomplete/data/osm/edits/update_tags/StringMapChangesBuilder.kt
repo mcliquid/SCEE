@@ -78,5 +78,8 @@ class StringMapChangesBuilder(private val source: Map<String, String>) : Map<Str
         changes[change.key] = change
     }
 
-    fun create() = StringMapChanges(changes.values)
+    /** For grouped edits that depend on tags outside the diff. */
+    internal var requireOriginalTags = false
+
+    fun create() = StringMapChanges(changes.values.toSet(), requireOriginalTags)
 }

@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 /** A diff that can be applied on a map of strings. Use StringMapChangesBuilder to conveniently build
  * it. A StringMapChanges is immutable.  */
 @Serializable
-class StringMapChanges(val changes: Set<StringMapEntryChange>) {
+class StringMapChanges(val changes: Set<StringMapEntryChange>, val requireOriginalTags: Boolean = false) {
 
     constructor(changes: Collection<StringMapEntryChange>) : this(changes.toSet())
 
@@ -33,8 +33,8 @@ class StringMapChanges(val changes: Set<StringMapEntryChange>) {
         }
     }
 
-    override fun equals(other: Any?) = changes == (other as? StringMapChanges)?.changes
-    override fun hashCode() = changes.hashCode()
+    override fun equals(other: Any?) = other is StringMapChanges && changes == other.changes && requireOriginalTags == other.requireOriginalTags
+    override fun hashCode() = 31 * changes.hashCode() + requireOriginalTags.hashCode()
     override fun toString() = changes.joinToString()
 
     private inner class ConflictIterator(private val map: Map<String, String>) : Iterator<StringMapEntryChange> {

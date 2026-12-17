@@ -2,7 +2,6 @@ package de.westnordost.streetcomplete.osm.traffic_sign
 
 import de.westnordost.streetcomplete.osm.ALL_PATHS
 import de.westnordost.streetcomplete.osm.ALL_ROADS
-import de.westnordost.streetcomplete.osm.Tags
 
 /** Direction along an OSM way. FORWARD is the direction in which the way is drawn, i.e. from its
  *  first to its last node. It has nothing to do with the viewing direction of the user, the
@@ -68,7 +67,7 @@ fun parseTrafficSignWaySigns(
 }
 
 /** Result of deriving the tags of a way from the traffic signs that were surveyed for it, see
- *  [deriveWayTags]. Nothing is changed until [applyTo] is called. */
+ *  [deriveWayTags]. Nothing is changed here, see [TrafficSignWaySigns.applyTo] for writing. */
 data class TrafficSignWayTagging(
     /** resulting value of traffic_sign, or null if the signs differ per direction */
     val trafficSign: String?,
@@ -90,21 +89,22 @@ data class TrafficSignWayTagging(
     /** what could not be derived from the signs and why */
     val notDerived: List<TrafficSignNotDerived>,
     /** the tags other than traffic_sign that follow from the signs, as groups the user can accept or
-     *  decline. [changes] contains all of them (the complete derivation), see [confirmedChanges] for
-     *  what is written for a confirmation */
+     *  decline. [changes] contains all verified ones (the complete derivation of the curated rules),
+     *  unverified proposals ([ProposalConfidence.UNVERIFIED]) are only here. Nothing is written
+     *  without a confirmation, see [confirmedChanges] and [TrafficSignWaySigns.applyTo] */
     val proposals: List<TagProposal> = emptyList(),
+    /** Unresolved restrictions that cannot safely be corrected from the signs alone. */
+    val unverifiedBlockedBy: List<TrafficSignTagConflict> = emptyList(),
+    /** existing tags because of which highway=path is not proposed to be a track although the
+     *  signs would be an indication of one, see TrafficSignUnverified.kt */
+    val unverifiedClassificationBlockedBy: List<TrafficSignTagConflict> = emptyList(),
+    /** the same, because the signs differ per direction or were not surveyed in both */
+    val unverifiedClassificationNeedsBothDirections: Boolean = false,
+    internal val sourceSigns: TrafficSignWaySigns? = null,
+    internal val sourceTags: Map<String, String> = emptyMap(),
 ) {
     /** the changes of traffic_sign*, which are always written */
     val signChanges: List<TrafficSignTagChange> get() = changes.filter { it.key in TRAFFIC_SIGN_KEYS }
-
-    fun applyTo(tags: Tags) {
-        for (change in changes) {
-            when (change) {
-                is TrafficSignTagChange.Set -> tags[change.key] = change.value
-                is TrafficSignTagChange.Remove -> tags.remove(change.key)
-            }
-        }
-    }
 }
 
 enum class TrafficSignDerivation {
@@ -331,6 +331,24 @@ fun TrafficSignWaySigns.deriveWayTags(tags: Map<String, String>): TrafficSignWay
     val newHighway = result["highway"]
     val allChanges = diff(original, result)
     val familyOf = directions.associateWith { d -> rules[d]?.let { if (it.isPathRule) ProposalFamily.PATH else if (it is ZoneRule) ProposalFamily.ZONE else ProposalFamily.BAN } }
+    // a confirmation is only valid for the same signs and the same doubts about existing tags
+    val conflictsBasis = unresolved.map { "${it.key}=${it.value}" }.sorted().joinToString(",")
+    fun basisOf(scope: TrafficSignDirection?): String = when (scope) {
+        null -> "F=$forwardValue;B=$backwardValue"
+        TrafficSignDirection.FORWARD -> "F=$forwardValue"
+        TrafficSignDirection.BACKWARD -> "B=$backwardValue"
+    } + "|X $conflictsBasis"
+    val verifiedProposals = buildProposals(allChanges, { scope ->
+        (if (scope == null) directions else listOf(scope)).mapNotNull { familyOf[it] }.toSet()
+    }, ::basisOf)
+    val unverified = deriveUnverified(
+        signs = this,
+        original = original,
+        views = views,
+        hasVerifiedRule = { rules[it] != null },
+        verifiedKeys = allChanges.map { it.key }.toSet(),
+        signValueOf = { if (it == TrafficSignDirection.FORWARD) forwardValue else backwardValue },
+    )
     return TrafficSignWayTagging(
         trafficSign = if (isSame) forwardValue else null,
         trafficSignForward = forwardValue,
@@ -341,9 +359,12 @@ fun TrafficSignWaySigns.deriveWayTags(tags: Map<String, String>): TrafficSignWay
         resolvedConflicts = resolved,
         unresolvedConflicts = unresolved,
         notDerived = notDerived,
-        proposals = buildProposals(allChanges) { scope ->
-            (if (scope == null) directions else listOf(scope)).mapNotNull { familyOf[it] }.toSet()
-        },
+        proposals = verifiedProposals + unverified.proposals,
+        sourceSigns = this,
+        sourceTags = original,
+        unverifiedBlockedBy = unverified.blockedBy,
+        unverifiedClassificationBlockedBy = unverified.classificationBlockedBy,
+        unverifiedClassificationNeedsBothDirections = unverified.classificationNeedsBothDirections,
     )
 }
 
@@ -365,7 +386,7 @@ private fun isDirectionalAccessKey(key: String): Boolean {
 /** The tags as they apply for the given direction: For directional access keys, e.g.
  *  bicycle:forward=yes becomes bicycle=yes for the forward direction, bicycle:backward is dropped.
  *  The same for sub-keys, e.g. bicycle:forward:conditional becomes bicycle:conditional. */
-private fun directionalView(tags: Map<String, String>, direction: TrafficSignDirection): Map<String, String> {
+internal fun directionalView(tags: Map<String, String>, direction: TrafficSignDirection): Map<String, String> {
     val result = HashMap<String, String>()
     val overrides = HashMap<String, String>()
     for ((key, value) in tags) {
@@ -521,7 +542,7 @@ private fun diff(before: Map<String, String>, after: Map<String, String>): List<
 
 /* ------------------------------------------ rules ----------------------------------------- */
 
-private class Derived(
+internal class Derived(
     val tags: Map<String, String>,
     val resolved: List<TrafficSignTagConflict>,
     val unresolved: List<TrafficSignTagConflict>,
@@ -530,7 +551,7 @@ private class Derived(
     val definedKeys: Set<String> = emptySet(),
 )
 
-private sealed interface WayRule {
+internal sealed interface WayRule {
     /** whether this is a rule for a foot- or cycleway sign */
     val isPathRule: Boolean
     /** the highway=* this sign requires, null if it does not require a specific one */
@@ -762,28 +783,31 @@ private val PERMISSIVE_VALUES = setOf("yes", "designated", "permissive", "destin
  *  They are exceptions that may stem from additional signs, see [ACCESS_USE_CATEGORIES].
  *  small_electric_vehicle is not included either because whether it counts as motor vehicle for a
  *  ban by sign depends on the national law. */
-private val MOTOR_VEHICLE_TYPES = setOf(
+internal val MOTOR_VEHICLE_TYPES = setOf(
     "motorcycle", "moped", "speed_pedelec", "mofa", "motorcar", "motorhome", "tourist_bus", "coach",
     "goods", "hgv", "hgv_articulated", "bdouble", "bus", "minibus", "auto_rickshaw", "nev",
     "golf_cart", "microcar", "atv", "ohv", "snowmobile",
 )
 
-private val VEHICLE_TYPES = setOf(
+internal val VEHICLE_TYPES = setOf(
     "bicycle", "electric_bicycle", "carriage", "trailer", "caravan", "motor_vehicle",
 ) + MOTOR_VEHICLE_TYPES
 
-private val ACCESS_USE_CATEGORIES = setOf(
+internal val ACCESS_USE_CATEGORIES = setOf(
     "agricultural", "forestry", "psv", "taxi", "share_taxi", "hazmat", "disabled", "hov", "carpool",
     "car_sharing",
 )
 
 /** A ban for [key] (vehicle or motor_vehicle) with optionally one exception, e.g. DE:250,1020-30
  *  -> vehicle=destination */
-private class AccessBanRule(
+internal class AccessBanRule(
     private val key: String,
     private val exception: String?,
     /** additional sign that hints at a different highway classification */
     private val classificationHintSign: String? = null,
+    /** access keys that the signs explicitly allow (e.g. mofa for DE:260,1022-11): their existing
+     *  values are neither removed below the ban nor reported, the caller checks them */
+    private val allowedKeys: Set<String> = emptySet(),
 ) : WayRule {
     // getters, because the rules are created before the sets below are initialized
     private val subKeys get() = if (key == "vehicle") VEHICLE_TYPES else MOTOR_VEHICLE_TYPES
@@ -837,6 +861,7 @@ private class AccessBanRule(
         val allowed = RESTRICTIVE_VALUES + setOfNotNull(exception)
         val removable = PERMISSIVE_VALUES - allowed
         for (subKey in subKeys) {
+            if (subKey in allowedKeys) continue
             val subValue = tags[subKey] ?: continue
             val values = subValue.split(';').map { it.trim() }
             when {
@@ -851,7 +876,7 @@ private class AccessBanRule(
         // exceptions for use categories that are not on the signs, e.g. taxi=yes
         for (useKey in ACCESS_USE_CATEGORIES) {
             val useValue = tags[useKey] ?: continue
-            if (useKey == exception) continue
+            if (useKey == exception || useKey in allowedKeys) continue
             if (useValue.split(';').all { it.trim() in RESTRICTIVE_VALUES }) continue
             unresolved.add(TrafficSignTagConflict(useKey, useValue, TrafficSignTagConflict.Reason.UNCLEAR_ACCESS))
         }

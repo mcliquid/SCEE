@@ -184,12 +184,7 @@ class TrafficSignUnverifiedFormTest {
         compose.onNode(hasContentDescription(tag) and hasAnyAncestor(hasTestTag("unverified-proposal-unverified:remove:${tag.substringBefore('=')}")))
 
     private fun removalWiki(key: String): SemanticsNodeInteraction =
-        compose.onNode(
-            hasContentDescription("Open OSM wiki for this tag $key") and
-                hasAnyAncestor(hasTestTag("unverified-proposal-unverified:remove:$key")) and
-                hasClickAction(),
-            useUnmergedTree = true,
-        )
+        compose.onNode(hasTestTag("removal-wiki-$key"), useUnmergedTree = true)
 
     private fun isStruckThrough(tag: String): Boolean {
         val node = compose.onNode(hasText(tag) and hasAnyAncestor(hasTestTag("unverified-proposal-unverified:remove:${tag.substringBefore('=')}")), useUnmergedTree = true)

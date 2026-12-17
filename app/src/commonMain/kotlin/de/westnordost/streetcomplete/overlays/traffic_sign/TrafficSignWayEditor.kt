@@ -624,11 +624,11 @@ internal fun SignsEditor(
 
 /** Opens [url] in the browser, compact like the wiki action of the tag editor */
 @Composable
-private fun OpenInBrowserButton(url: String, description: String) {
+private fun OpenInBrowserButton(url: String, description: String, modifier: Modifier = Modifier) {
     val uriHandler = LocalUriHandler.current
     IconButton(
         onClick = { uriHandler.tryOpenUri(url) },
-        modifier = Modifier.size(48.dp).semantics { contentDescription = description },
+        modifier = modifier.size(48.dp).semantics { contentDescription = description },
     ) {
         Icon(painterResource(Res.drawable.ic_open_in_browser_24), contentDescription = null)
     }
@@ -827,7 +827,11 @@ private fun RemovalOfOutdatedTag(state: TrafficSignWayEditorState, p: TagProposa
             color = if (checked) MaterialTheme.colors.error else MaterialTheme.colors.onSurface,
             textDecoration = if (checked) TextDecoration.LineThrough else null,
         )
-        OpenInBrowserButton(osmWikiUrl(removal.key, removal.previousValue), "$wikiDescription ${removal.key}")
+        OpenInBrowserButton(
+            osmWikiUrl(removal.key, removal.previousValue),
+            "$wikiDescription ${removal.key}",
+            Modifier.testTag("removal-wiki-${removal.key}"),
+        )
     }
 }
 

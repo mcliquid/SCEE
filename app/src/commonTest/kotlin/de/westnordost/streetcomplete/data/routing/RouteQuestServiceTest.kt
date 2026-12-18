@@ -5,8 +5,10 @@ import de.westnordost.streetcomplete.data.download.tiles.TilePos
 import de.westnordost.streetcomplete.data.download.tiles.enclosingTilePos
 import de.westnordost.streetcomplete.data.osm.geometry.ElementPointGeometry
 import de.westnordost.streetcomplete.data.osm.geometry.ElementPolylinesGeometry
+import de.westnordost.streetcomplete.data.osm.mapdata.ElementType
 import de.westnordost.streetcomplete.data.osm.mapdata.LatLon
 import de.westnordost.streetcomplete.data.quest.QuestKey
+import de.westnordost.streetcomplete.data.quest.TestQuestTypeA
 import de.westnordost.streetcomplete.testutils.QUEST_TYPE
 import de.westnordost.streetcomplete.testutils.osmNoteQuest
 import de.westnordost.streetcomplete.testutils.osmQuest
@@ -211,4 +213,79 @@ class RouteQuestServiceTest {
         assertEquals(missing.toSet(), batches.flatMap { it.asTilePosSequence().toList() }.toSet())
         assertTrue(batches.all { it.size <= 8 })
     }
+
+    private val regular = RouteRegularQuestType()
+    private val otherRegular = RouteOtherRegularQuestType()
+    private val dot = RouteDotQuestType()
+    private val otherDot = RouteOtherDotQuestType()
+    private val middle = start.translate(500.0, 90.0)
+    private fun near(meters: Double = 0.0) = ElementPointGeometry(middle.translate(meters, 90.0).translate(10.0, 0.0))
+
+    @Test fun `active dot quests along the route count as no open quests`() {
+        val counter = RouteQuestCounter(route, setOf(dot.name, otherDot.name))
+        listOf(
+            osmQuest(dot, elementId = 1, geometry = near()),
+            osmQuest(dot, elementId = 2, geometry = near(50.0)),
+            osmQuest(otherDot, elementId = 3, geometry = near(100.0)),
+        ).forEach(counter::add)
+        assertTrue(counter.keys.isEmpty())
+    }
+
+    @Test fun `active regular quests along the route are still counted`() {
+        val first = osmQuest(regular, elementId = 1, geometry = near())
+        val second = osmQuest(regular, elementId = 2, geometry = near(50.0))
+        val counter = RouteQuestCounter(route, setOf(regular.name))
+        listOf(first, second).forEach(counter::add)
+        assertEquals<Set<QuestKey>>(setOf(first.key, second.key), counter.keys)
+    }
+
+    @Test fun `mixed active types count only regular quests`() {
+        val regularQuest = osmQuest(regular, elementId = 1, geometry = near())
+        val otherRegularQuest = osmQuest(otherRegular, elementId = 2, geometry = near(50.0))
+        val counter = RouteQuestCounter(route, setOf(regular.name, otherRegular.name, dot.name, otherDot.name))
+        listOf(
+            regularQuest,
+            osmQuest(dot, elementId = 3, geometry = near(100.0)),
+            otherRegularQuest,
+            osmQuest(otherDot, elementId = 4, geometry = near(150.0)),
+        ).forEach(counter::add)
+        assertEquals<Set<QuestKey>>(setOf(regularQuest.key, otherRegularQuest.key), counter.keys)
+    }
+
+    @Test fun `regular and dot quest on the same element count only the regular quest`() {
+        val regularQuest = osmQuest(regular, ElementType.NODE, 7, near())
+        val dotQuest = osmQuest(dot, ElementType.NODE, 7, near())
+        val counter = RouteQuestCounter(route, setOf(regular.name, dot.name))
+        listOf(dotQuest, regularQuest).forEach(counter::add)
+        assertEquals<Set<QuestKey>>(setOf(regularQuest.key), counter.keys)
+    }
+
+    @Test fun `several regular quests on the same element are counted individually`() {
+        val first = osmQuest(regular, ElementType.WAY, 7, near())
+        val second = osmQuest(otherRegular, ElementType.WAY, 7, near())
+        val counter = RouteQuestCounter(route, setOf(regular.name, otherRegular.name))
+        listOf(first, second, first).forEach(counter::add)
+        assertEquals<Set<QuestKey>>(setOf(first.key, second.key), counter.keys)
+    }
+
+    @Test fun `candidate query returns only regular keys for mixed types and keeps other filters`() = runBlocking {
+        val tile = middle.enclosingTilePos(ApplicationConstants.DOWNLOAD_TILE_ZOOM)
+        val regularQuest = osmQuest(regular, elementId = 1, geometry = near())
+        val sameElementDot = osmQuest(dot, elementId = 1, geometry = near())
+        val dotQuest = osmQuest(otherDot, elementId = 2, geometry = near(50.0))
+        val far = osmQuest(regular, elementId = 3, geometry = ElementPointGeometry(middle.translate(40.0, 0.0)))
+        val hidden = osmQuest(regular, elementId = 4, geometry = near(100.0))
+        val inactive = osmQuest(otherRegular, elementId = 5, geometry = near(150.0))
+        val candidates = listOf(regularQuest, sameElementDot, dotQuest, far, hidden, inactive, regularQuest)
+        val keys = queryRouteQuestCandidates(listOf(RouteQuestCorridor(route, setOf(tile))),
+            setOf(regular.name, dot.name, otherDot.name),
+            fetch = { candidates },
+            resolve = { key -> candidates.firstOrNull { it.key == key && it != hidden } })
+        assertEquals<Set<QuestKey>>(setOf(regularQuest.key), keys.single())
+    }
 }
+
+private class RouteRegularQuestType : TestQuestTypeA()
+private class RouteOtherRegularQuestType : TestQuestTypeA()
+private class RouteDotQuestType : TestQuestTypeA() { override val dotColor = "sandybrown" }
+private class RouteOtherDotQuestType : TestQuestTypeA() { override val dotColor = "red" }

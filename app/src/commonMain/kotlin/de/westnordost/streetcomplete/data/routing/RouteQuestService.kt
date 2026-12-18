@@ -192,8 +192,12 @@ internal class RouteQuestCounter(points: List<LatLon>, private val activeTypes: 
     private val examined = hashSetOf<QuestKey>()
     val keys = hashSetOf<QuestKey>()
 
+    /** Dot quest types ([de.westnordost.streetcomplete.data.quest.QuestType.dotColor], e.g. POI
+     *  display and FixMe) are drawn as map dots, not as open tasks, so they are not counted – the
+     *  same distinction as in NearbyQuests and SameElementQuestChaining. */
     fun add(quest: Quest) {
-        if (examined.add(quest.key) && quest.type.name in activeTypes && matcher.matches(quest)) keys.add(quest.key)
+        if (examined.add(quest.key) && quest.type.name in activeTypes && quest.type.dotColor == null &&
+            matcher.matches(quest)) keys.add(quest.key)
     }
 }
 

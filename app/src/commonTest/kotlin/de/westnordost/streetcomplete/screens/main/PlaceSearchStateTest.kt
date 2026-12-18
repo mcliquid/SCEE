@@ -101,6 +101,37 @@ class PlaceSearchStateTest {
         } finally { release.complete(Unit); scope.cancel() }
     }
 
+    @Test fun `decimal degrees skip photon and show selectable result`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        var calls = 0
+        val search = PlaceSearchState(scope) { calls++; listOf(place) }
+        try {
+            search.open()
+            search.update(PhotonQuery("48.913745, 8.2544452", query.center, 14.0, "de"))
+            assertEquals(0, calls)
+            val result = search.state.value.results.single()
+            assertEquals("48.913745, 8.2544452", result.name)
+            assertEquals(LatLon(48.913745, 8.2544452), result.position)
+            assertFalse(search.state.value.loading)
+            search.select(result)
+            assertEquals(result, search.state.value.selected)
+        } finally { scope.cancel() }
+    }
+
+    @Test fun `invalid coordinate pair skips photon and leaves empty results`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        var calls = 0
+        val search = PlaceSearchState(scope) { calls++; listOf(place) }
+        try {
+            search.open()
+            search.update(PhotonQuery("91, 0", query.center, 14.0, "de"))
+            delay(550)
+            assertEquals(0, calls)
+            assertTrue(search.state.value.results.isEmpty())
+            assertFalse(search.state.value.loading)
+        } finally { scope.cancel() }
+    }
+
     @Test fun `select close and remove marker preserve existing route and alternatives`() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val route = PedestrianRoute(listOf(query.center, LatLon(52.6, 13.5)), 100.0, 80.0)

@@ -49,6 +49,21 @@ class PlaceSearchState(private val scope: CoroutineScope, private val search: su
         request = normalized
         val version = ++generation
         job?.cancel()
+        when (val coordinates = parseWgs84DecimalDegreesPair(normalized.text)) {
+            is Wgs84CoordinateParseResult.Valid -> {
+                mutableState.value = mutableState.value.copy(
+                    loading = false,
+                    results = listOf(wgs84CoordinatePlace(normalized.text, coordinates.position)),
+                    error = null,
+                )
+                return
+            }
+            is Wgs84CoordinateParseResult.Invalid -> {
+                mutableState.value = mutableState.value.copy(loading = false, results = emptyList(), error = null)
+                return
+            }
+            Wgs84CoordinateParseResult.NotACoordinateQuery -> Unit
+        }
         mutableState.value = mutableState.value.copy(loading = normalized.text.length >= 3, results = emptyList(), error = null)
         if (normalized.text.length < 3) return
         job = scope.launch {

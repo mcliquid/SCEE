@@ -32,7 +32,6 @@ class OsmNoteQuestController(
 
     private val blockedUserIds = hashSetOf<Long>()
     private val blockedUserNames = hashSetOf<String>()
-
     private val noteUpdatesListener = object : NotesWithEditsSource.Listener {
         override fun onUpdated(added: Collection<Note>, updated: Collection<Note>, deleted: Collection<Long>) {
             val quests = mutableListOf<OsmNoteQuest>()

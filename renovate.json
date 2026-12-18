@@ -57,6 +57,11 @@
       "groupName": "Kotlin ecosystem"
     },
     {
+      "description": "kotlinx-datetime: standard artifacts only (not 0.6.x-compat)",
+      "matchPackageNames": ["org.jetbrains.kotlinx:kotlinx-datetime"],
+      "ignoreVersions": ["/-0\\.6\\.x-compat$/"]
+    },
+    {
       "description": "Keep Nucleus development builds under manual control",
       "matchPackageNames": ["/^dev\\.nucleusframework/"],
       "enabled": false

@@ -113,9 +113,10 @@ See also [`docs/testing/test-strategy.md`](docs/testing/test-strategy.md).
 
 ### Upstream-Abgleich und Veröffentlichung (SCEE-mc)
 
-- **Integrationsbranch** `upstream-integration` (lokal, dauerhaft): Basis für jeden Upstream-Abgleich. `origin/SCEE-mc` fetchen und dort einarbeiten (Merge/Rebase nach Bedarf, Konflikte lösen, testen). Neue Upstream-Commits von `streetcomplete/master` regulär auf diesen Branch mergen (neutraler Merge-Titel, z. B. „Merge upstream changes“); Original-Upstream-SHAs bleiben in der lokalen Integrationshistorie.
-- **Veröffentlichung**: Veröffentlichungscommit immer vom aktuellen `origin/SCEE-mc` aus (Branch z. B. `upstream-publish`). Getesteten Stand von `upstream-integration` per **Squash-Merge** mit neutraler Nachricht übernehmen (z. B. „Update from upstream“). Vor dem Push: Git-Tree zum getesteten Integrationsstand vergleichen und den gesamten ausgehenden Commit-Bereich prüfen (keine Original-Upstream-SHAs wie `32e54ff27f` o. Ä., Hook-Regeln für Commit-Nachrichten). Keine Veröffentlichung über andere Branches oder Tags.
-- **Nach dem Push**: Den veröffentlichten `SCEE-mc`-Commit in `upstream-integration` zurückführen (Merge). Prüfen, dass beide Branches denselben **Dateiinhalt** (Tree) haben. Der letzte echte Upstream-Merge bleibt Basis für den nächsten Abgleich; veröffentlichte Fork-Änderungen sind weiterhin in der Integrationshistorie.
+- **Nicht** `git merge streetcomplete/master` direkt auf `SCEE-mc`, nachdem Upstream schon per **Squash** auf `origin` liegt: Git kennt dann keine Merge-Beziehung, die Merge-Basis bleibt alt (`b7284a9f…`), und dieselben Fork-Konflikte (Gradle, ProGuard, Preferences, …) kommen bei jedem Lauf wieder.
+- **Abgleich**: [`scripts/Integrate-StreetCompleteUpstream.ps1`](scripts/Integrate-StreetCompleteUpstream.ps1) — fetch, nur Commits **nach** [`res/metadata/streetcomplete-integration-head.txt`](res/metadata/streetcomplete-integration-head.txt) per **cherry-pick** auf `SCEE-mc` (meist konfliktfrei); optional `-FullMerge` auf lokalem `upstream-integration`. `git rerere` lokal via [`scripts/Install-GitHooks.ps1`](scripts/Install-GitHooks.ps1). Nach Erfolg wird die Head-Datei aktualisiert; `upstream-integration` wird per `merge -s ours` an `streetcomplete/master` „eingetragen“, damit der nächste Abgleich nur Neues bringt.
+- **Veröffentlichung**: weiterhin Squash vom getesteten Stand auf `origin/SCEE-mc` (Branch z. B. `upstream-publish`), **keine** Original-Upstream-SHAs auf GitHub (pre-push-Hook). Vor dem Push: Tree vergleichen und ausgehende Commits prüfen.
+- **Nach dem Push**: veröffentlichten `SCEE-mc`-Stand in `upstream-integration` zurückführen; Tree mit `origin/SCEE-mc` abgleichen.
 
 ### GitHub CLI (agents, Windows)
 

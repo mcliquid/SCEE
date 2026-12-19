@@ -1,0 +1,4 @@
+﻿# Last streetcomplete/master commit whose changes are already in the SCEE-mc tree
+# (via squash and/or cherry-pick). Next integration: only commits after this SHA.
+# Update with scripts/Integrate-StreetCompleteUpstream.ps1 after each successful run.
+67397b7689a1dab42652287b03241c31601174ce

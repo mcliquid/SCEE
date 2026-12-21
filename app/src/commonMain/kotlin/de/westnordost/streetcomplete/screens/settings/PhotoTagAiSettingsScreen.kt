@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -55,7 +56,6 @@ import de.westnordost.streetcomplete.resources.poi_photo_ai_key_test
 import de.westnordost.streetcomplete.resources.poi_photo_ai_key_test_invalid
 import de.westnordost.streetcomplete.resources.poi_photo_ai_key_test_ok
 import de.westnordost.streetcomplete.resources.poi_photo_ai_model_title
-import de.westnordost.streetcomplete.resources.poi_photo_ai_model_invalid
 import de.westnordost.streetcomplete.resources.poi_photo_ai_network_error
 import de.westnordost.streetcomplete.resources.poi_photo_ai_screen_summary
 import de.westnordost.streetcomplete.resources.poi_photo_ai_screen_title
@@ -89,7 +89,12 @@ fun PhotoTagAiSettingsScreen(onClickBack: () -> Unit) {
     var enabled by remember {
         mutableStateOf(prefs.getBoolean(Prefs.POI_PHOTO_AI_ENABLED, false))
     }
-    val selectedModel = OpenRouterPhotoTagModels.resolveStoredModelId(prefs.getStringOrNull(Prefs.POI_PHOTO_AI_MODEL))
+    var selectedModel by remember {
+        mutableStateOf(
+            OpenRouterPhotoTagModels.resolveStoredModelId(prefs.getStringOrNull(Prefs.POI_PHOTO_AI_MODEL))
+                ?: OpenRouterPhotoTagModels.defaultModel,
+        )
+    }
 
     LaunchedEffect(Unit) {
         keyStored = withContext(Dispatchers.IO) { keyStore.has() }
@@ -207,10 +212,14 @@ fun PhotoTagAiSettingsScreen(onClickBack: () -> Unit) {
                         Select(
                             items = OpenRouterPhotoTagModels.all,
                             selectedItem = selectedModel,
-                            onSelected = { if (it != null) prefs.putString(Prefs.POI_PHOTO_AI_MODEL, it.modelId) },
+                            onSelected = { model ->
+                                selectedModel = model
+                                prefs.putString(Prefs.POI_PHOTO_AI_MODEL, model.modelId)
+                                modelExpanded = false
+                            },
                             expanded = modelExpanded,
                             onDismissRequest = { modelExpanded = false },
-                        ) { Text(it?.displayName ?: stringResource(Res.string.poi_photo_ai_model_invalid)) }
+                        ) { Text(it.displayName) }
                     },
                 )
                 if (keyStored) {
@@ -218,7 +227,7 @@ fun PhotoTagAiSettingsScreen(onClickBack: () -> Unit) {
                         stringResource(Res.string.poi_photo_ai_key_clear),
                         color = MaterialTheme.colors.error,
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
                             .clickable(enabled = !testingKey) { confirmDeleteKey = true }
                             .padding(horizontal = 16.dp, vertical = 20.dp),
                     )

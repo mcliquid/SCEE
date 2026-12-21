@@ -4,6 +4,7 @@ import de.westnordost.streetcomplete.Prefs
 import de.westnordost.streetcomplete.data.preferences.Preferences
 import de.westnordost.streetcomplete.testutils.SnapshotMapSettings
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -20,6 +21,13 @@ class PhotoTagAiAvailabilityTest {
         )
         assertTrue(photoTagDisclosureV1WithoutV2(p))
         assertFalse(photoTagAiPrefsAllowFeature(p))
+    }
+
+    @Test fun storedModelIdRoundTripsViaPrefs() {
+        val p = prefs()
+        val haiku = OpenRouterPhotoTagModels.byModelId("anthropic/claude-haiku-5.5")!!
+        p.putString(Prefs.POI_PHOTO_AI_MODEL, haiku.modelId)
+        assertEquals(haiku, OpenRouterPhotoTagModels.resolveStoredModelId(p.getStringOrNull(Prefs.POI_PHOTO_AI_MODEL)))
     }
 
     @Test fun `v2 allows feature prefs when model valid`() {

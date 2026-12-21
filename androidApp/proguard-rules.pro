@@ -6,6 +6,8 @@
 -keepnames class * implements de.westnordost.streetcomplete.data.quest.QuestType
 -keepnames class * implements de.westnordost.streetcomplete.data.overlays.Overlay
 -keepnames class * implements de.westnordost.streetcomplete.data.messages.Message
+# used in log messages. See ElementEditsUploader
+-keepnames class * implements de.westnordost.streetcomplete.data.osm.edits.ElementEditAction
 
 # kotlinx-serialization (consumer rules; see also default R8 rules)
 -keepattributes *Annotation*, InnerClasses

@@ -4,8 +4,10 @@ import de.westnordost.streetcomplete.data.osm.mapdata.ElementKey
 import de.westnordost.streetcomplete.data.osm.mapdata.ElementType
 import de.westnordost.streetcomplete.data.osm.mapdata.LatLon
 import de.westnordost.streetcomplete.data.poi_photo_ai.PhotoTagTargetResolveResult
+import de.westnordost.streetcomplete.data.poi_photo_ai.PHOTO_TAG_GPS_MAX_AGE_MS
 import de.westnordost.streetcomplete.data.poi_photo_ai.photoTagMatchHintsFromTags
 import de.westnordost.streetcomplete.data.poi_photo_ai.photoTagPlacementAnchor
+import de.westnordost.streetcomplete.util.ktx.nowAsEpochMilliseconds
 internal fun photoTagCompactAddress(tagMap: Map<String, String>): String? {
     val streetLine = tagMap["addr:street"]?.let { street ->
         tagMap["addr:housenumber"]?.let { "$street $it" } ?: street
@@ -22,14 +24,17 @@ internal fun photoTagResolveSearchCenter(
     gps: LatLon?,
     liveMapCenter: LatLon,
     tagMap: Map<String, String> = emptyMap(),
+    gpsTimeMs: Long? = null,
+    nowMs: Long = nowAsEpochMilliseconds(),
 ): LatLon {
     session.searchBiasCenter[branchIndex]?.let { return it }
     session.targetSearchAnchor[branchIndex]?.let { return it }
     val hints = photoTagMatchHintsFromTags(tagMap)
-  return if (hints.addrCity != null || hints.addrPostcode != null || hints.addrStreet != null) {
+    val freshGps = gps?.takeIf { gpsTimeMs == null || nowMs - gpsTimeMs <= PHOTO_TAG_GPS_MAX_AGE_MS }
+    return if (hints.addrCity != null || hints.addrPostcode != null || hints.addrStreet != null) {
         liveMapCenter
     } else {
-        gps ?: liveMapCenter
+        freshGps ?: liveMapCenter
     }
 }
 

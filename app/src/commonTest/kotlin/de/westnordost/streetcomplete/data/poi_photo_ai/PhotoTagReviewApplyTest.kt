@@ -126,6 +126,26 @@ class PhotoTagReviewApplyTest {
         assertEquals(mapOf("amenity" to "cafe", "note" to "keep"), draft.tags)
     }
 
+    @Test fun rebaseAfterOsUpdateKeepsUserEditsAndNewOsmKeys() {
+        val snapshot = mapOf("shop" to "bakery", "name" to "Old")
+        val fresh = snapshot + mapOf("phone" to "+49123")
+        val draft = mapOf("shop" to "bakery", "name" to "New", "note" to "x")
+        val rebased = rebasePhotoTagDraftAfterOsUpdate(snapshot, fresh, draft)
+        assertEquals("+49123", rebased["phone"])
+        assertEquals("New", rebased["name"])
+        assertEquals("x", rebased["note"])
+        assertEquals("bakery", rebased["shop"])
+    }
+
+    @Test fun rebaseAfterOsUpdateHonorsUserDeletions() {
+        val snapshot = mapOf("shop" to "bakery", "phone" to "+491")
+        val fresh = snapshot + mapOf("wheelchair" to "yes")
+        val draft = mapOf("shop" to "bakery")
+        val rebased = rebasePhotoTagDraftAfterOsUpdate(snapshot, fresh, draft)
+        assertFalse("phone" in rebased)
+        assertEquals("yes", rebased["wheelchair"])
+    }
+
     @Test fun u22_stale_snapshot_detects_concurrent_element_edit() {
         val reviewBaseTags = mapOf("shop" to "bakery", "name" to "Old")
         val freshElementTags = reviewBaseTags + mapOf("phone" to "+49123")

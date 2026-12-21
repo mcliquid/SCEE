@@ -63,6 +63,19 @@ class PhotoTagReviewTest {
         if (nameRow != null) assertFalse(nameRow.ticked)
     }
 
+    @Test fun dualSelectedCompatiblePrimariesKept() {
+        val base = emptyMap<String, String>()
+        val proposals = listOf(
+            proposalRow("shop", null, "bakery"),
+            proposalRow("amenity", null, "cafe"),
+        )
+        val review = reviewPhotoTags(
+            emptyMap(), base, proposals, false, emptyMap(), featureDictionary, isNewPlace = true,
+        )
+        assertEquals("bakery", review.result["shop"])
+        assertEquals("cafe", review.result["amenity"])
+    }
+
     @Test fun ap7_d3RowHonorsUserChoice() {
         val base = mapOf("amenity" to "cafe", "name" to "Tea")
         val response = response(tag("shop", "tea", "observed", "clear"))

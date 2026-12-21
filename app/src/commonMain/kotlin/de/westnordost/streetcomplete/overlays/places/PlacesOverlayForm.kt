@@ -59,6 +59,26 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import kotlin.time.Duration.Companion.milliseconds
 
+internal fun placesOverlayFormTags(
+    elementTags: Map<String, String>,
+    selectedFeature: Feature?,
+    originalFeature: Feature?,
+    localizedNames: List<LocalizedName>,
+    isNoName: Boolean,
+): Map<String, String> {
+    val newFeature = selectedFeature ?: return elementTags.toSortedMap()
+    val tagChanges = StringMapChangesBuilder(elementTags)
+    newFeature.applyTo(tagChanges, originalFeature)
+    val inputNames = localizedNames.filter { it.name.isNotEmpty() }
+    if (!newFeature.hasFixedName) {
+        inputNames.applyTo(tagChanges)
+    }
+    if (inputNames.isEmpty() && isNoName) {
+        tagChanges["name:signed"] = "no"
+    }
+    return tagChanges.entries.associate { it.key to it.value }
+}
+
 @Composable fun PlacesOverlayForm(
     on: (OverlayAction) -> Unit,
     element: Element?,
@@ -123,11 +143,13 @@ import kotlin.time.Duration.Companion.milliseconds
     var photoTagDraft by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var photoTagReviewBase by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
-    fun placesFormTags(): Map<String, String> {
-        val builder = StringMapChangesBuilder(element?.tags ?: selectedFeature?.addTags.orEmpty())
-        localizedNames.filter { it.name.isNotEmpty() }.applyTo(builder)
-        return builder.entries.associate { it.key to it.value }
-    }
+    fun placesFormTags(): Map<String, String> = placesOverlayFormTags(
+        element?.tags ?: emptyMap(),
+        selectedFeature,
+        originalFeature,
+        localizedNames,
+        isNoName,
+    )
 
     fun onSelectedFeature(feature: Feature) {
         photoTagDraft = photoTagsAfterCategoryChange(photoTagDraft, selectedFeature?.addTags.orEmpty())

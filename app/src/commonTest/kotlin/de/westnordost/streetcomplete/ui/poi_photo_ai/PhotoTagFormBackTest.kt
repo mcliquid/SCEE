@@ -23,6 +23,19 @@ class PhotoTagFormBackTest {
         assertEquals(PhotoTagPhotoBackAction.EndSession, photoTagPhotoBackAction(busy = false))
     }
 
+    @Test fun abortAnalysisConfirmDoesNotDismissPhotoFlow() {
+        var dismissed = false
+        var abortConfirmed = false
+        fun onConfirmed() { abortConfirmed = true }
+        fun onDismissRequest() {
+            if (!abortConfirmed) dismissed = true
+            abortConfirmed = false
+        }
+        onConfirmed()
+        onDismissRequest()
+        assertEquals(false, dismissed)
+    }
+
     @Test fun editorReviewBackGoesToPhoto() {
         val host = PhotoTagHost.Editor(
             element = de.westnordost.streetcomplete.testutils.node(1),

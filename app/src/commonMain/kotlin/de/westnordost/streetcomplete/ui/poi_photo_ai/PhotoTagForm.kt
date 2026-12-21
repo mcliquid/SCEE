@@ -39,6 +39,7 @@ import de.westnordost.streetcomplete.data.poi_photo_ai.photoTagNewPinSaveAllowed
 import de.westnordost.streetcomplete.data.poi_photo_ai.photoTagPlacementAnchor
 import de.westnordost.streetcomplete.data.poi_photo_ai.mergePhotoTagReviewOnto
 import de.westnordost.streetcomplete.data.poi_photo_ai.photoTagOsElementTagsStale
+import de.westnordost.streetcomplete.data.poi_photo_ai.rebasePhotoTagDraftAfterOsUpdate
 import de.westnordost.streetcomplete.data.poi_photo_ai.reviewPhotoTags
 import de.westnordost.streetcomplete.data.osm.geometry.ElementPointGeometry
 import de.westnordost.streetcomplete.ui.common.quest.MapClick
@@ -132,6 +133,7 @@ sealed interface PhotoTagHost {
         val element: Element,
         val baseTags: () -> Map<String, String>,
         val onApplyTags: (reviewBase: Map<String, String>, result: Map<String, String>) -> Unit,
+        val onRebaseForOsUpdate: (snapshot: Map<String, String>, fresh: Map<String, String>) -> Unit = { _, _ -> },
     ) : PhotoTagHost {
         override val ownerId = "editor:${element.type}/${element.id}"
 
@@ -165,12 +167,15 @@ fun PhotoTagForm(
     }
     val activeSession = sessionHolder ?: run {
         if (needsAbortToOpen) {
+            var abortConfirmed by remember(host.ownerId) { mutableStateOf(false) }
             ConfirmationDialog(
                 onDismissRequest = {
                     needsAbortToOpen = false
-                    onDismiss()
+                    if (!abortConfirmed) onDismiss()
+                    abortConfirmed = false
                 },
                 onConfirmed = {
+                    abortConfirmed = true
                     needsAbortToOpen = false
                     sessionHolder = viewModel.open(host.ownerId)
                 },
@@ -400,7 +405,9 @@ fun PhotoTagForm(
             val idx = session.poiIndex.coerceAtLeast(0)
             val tags = poiTags(idx)
             val hints = photoTagMatchHintsFromTags(tags)
-            val searchCenter = photoTagResolveSearchCenter(session, idx, mapHost.gps(), mapHost.mapCenter(), tags)
+            val searchCenter = photoTagResolveSearchCenter(
+                session, idx, mapHost.gps(), mapHost.mapCenter(), tags, mapHost.gpsTimeMs(),
+            )
             val resolveKey = listOf(idx, tags, session.searchBiasCenter[idx], searchCenter)
             LaunchedEffect(resolveKey) {
                 if (session.poiIndex != idx) return@LaunchedEffect
@@ -677,6 +684,9 @@ fun PhotoTagForm(
                             }
                             if (photoTagOsElementTagsStale(elementSnapshot, fresh.tags)) {
                                 session.entries[idx] = entry.copy(reviewBaseTags = fresh.tags)
+                                if (host is PhotoTagHost.Editor) {
+                                    host.onRebaseForOsUpdate(elementSnapshot, fresh.tags)
+                                }
                                 staleTagsMessage = true
                                 return
                             }
@@ -742,6 +752,13 @@ fun PhotoTagForm(
                     fun goBackToReviewStale(freshTags: Map<String, String>) {
                         staleTagsMessage = true
                         session.entries[idx] = snapEntry.copy(reviewBaseTags = freshTags)
+                        if (host is PhotoTagHost.Editor) {
+                            host.onRebaseForOsUpdate(elementSnapshot, freshTags)
+                        } else {
+                            editTagsDraft?.let { draft ->
+                                editTagsDraft = rebasePhotoTagDraftAfterOsUpdate(elementSnapshot, freshTags, draft)
+                            }
+                        }
                         editTagsDraft = null
                         session.step = PhotoTagFlowStep.Review
                     }

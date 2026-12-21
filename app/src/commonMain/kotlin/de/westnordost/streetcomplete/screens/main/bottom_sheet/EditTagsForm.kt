@@ -48,6 +48,7 @@ import de.westnordost.osmfeatures.FeatureDictionary
 import de.westnordost.streetcomplete.Prefs
 import de.westnordost.streetcomplete.data.preferences.OpenRouterApiKeyStore
 import de.westnordost.streetcomplete.data.poi_photo_ai.photoTagAiAvailable
+import de.westnordost.streetcomplete.data.poi_photo_ai.rebasePhotoTagDraftAfterOsUpdate
 import de.westnordost.streetcomplete.ui.poi_photo_ai.PhotoTagForm
 import de.westnordost.streetcomplete.ui.poi_photo_ai.PhotoTagHost
 import de.westnordost.streetcomplete.data.meta.CountryInfo
@@ -154,6 +155,9 @@ fun EditTagsForm(
                     draft.accept(reviewBase, result)
                     photoFlowOpenedAt = kotlin.time.Clock.System.now().toEpochMilliseconds()
                     showPhotoTagWizard = false
+                },
+                onRebaseForOsUpdate = { snapshot, fresh ->
+                    draft.tags = rebasePhotoTagDraftAfterOsUpdate(snapshot, fresh, draft.tags)
                 },
             ),
             countryInfo = countryInfo,

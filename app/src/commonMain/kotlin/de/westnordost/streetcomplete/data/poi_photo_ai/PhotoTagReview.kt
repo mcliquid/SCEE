@@ -96,6 +96,22 @@ fun mergePhotoTagReviewRespectingForm(
 fun photoTagOsElementTagsStale(snapshot: Map<String, String>, current: Map<String, String>): Boolean =
     snapshot != current
 
+/** Rebases a user-edited draft when OSM element tags changed underneath [snapshot]. */
+fun rebasePhotoTagDraftAfterOsUpdate(
+    snapshot: Map<String, String>,
+    freshOs: Map<String, String>,
+    draft: Map<String, String>,
+): Map<String, String> {
+    val out = freshOs.toMutableMap()
+    for (key in snapshot.keys) {
+        if (key !in draft) out.remove(key)
+    }
+    for ((key, value) in draft) {
+        if (snapshot[key] != value) out[key] = value
+    }
+    return out.toSortedMap()
+}
+
 fun reviewPhotoTags(
     original: Map<String, String>,
     base: Map<String, String>,
@@ -299,6 +315,11 @@ private fun buildPhotoTagResult(
     replaceSuccessor: Boolean,
 ): Map<String, String> {
     val tags = StringMapChangesBuilder(base)
+    val tickedPrimaryKeys = ticked.mapNotNull { row ->
+        row.key.takeIf {
+            it in PHOTO_TAG_PRIMARY_KEYS || it.removePrefix("disused:") in PHOTO_TAG_PRIMARY_KEYS
+        }
+    }.toSet()
     for (row in ticked) {
         if (row.kind == PhotoTagReviewRowKind.ReplacingPrimary && d3 != null) {
             tags.remove(d3.oldPrimaryKey)
@@ -307,7 +328,9 @@ private fun buildPhotoTagResult(
         tags[row.key] = row.newValue
         if (replaceSuccessor || row.kind == PhotoTagReviewRowKind.ReplacingPrimary) {
             if (row.key in PHOTO_TAG_PRIMARY_KEYS || row.key.removePrefix("disused:") in PHOTO_TAG_PRIMARY_KEYS) {
-                photoTagPrimaryGroupKeys(row.key).filter { it != row.key }.forEach { tags.remove(it) }
+                photoTagPrimaryGroupKeys(row.key)
+                    .filter { it != row.key && it !in tickedPrimaryKeys }
+                    .forEach { tags.remove(it) }
             }
             if (row.key == "name") listOf("old_name").forEach { tags.remove(it) }
             if (row.key == "brand") listOf("not:brand", "nobrand").forEach { tags.remove(it) }

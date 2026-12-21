@@ -9,6 +9,7 @@ import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 
 /** ECB daily reference: XML `Cube currency='USD' rate='…'` = USD per 1 EUR. */
@@ -28,7 +29,7 @@ class EcbUsdEurRateSource(
         val fresh = try {
             withTimeout(TIMEOUT_MS) { fetchFromEcb() }
         } catch (e: CancellationException) {
-            throw e
+            if (e is TimeoutCancellationException) null else throw e
         } catch (_: Exception) {
             null
         }

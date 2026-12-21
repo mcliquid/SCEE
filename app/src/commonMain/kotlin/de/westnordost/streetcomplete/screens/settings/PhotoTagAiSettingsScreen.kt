@@ -123,15 +123,18 @@ fun PhotoTagAiSettingsScreen(onClickBack: () -> Unit) {
     var usageMonth by remember { mutableStateOf<String?>(null) }
     var usageTotal by remember { mutableStateOf<String?>(null) }
     var showEurHint by remember { mutableStateOf(false) }
+    var usageFetchGen by remember { mutableStateOf(0) }
 
     suspend fun refreshUsage() {
         if (!keyStored || testingKey) return
+        val gen = usageFetchGen
         usageLoading = true
         usageFailed = false
         try {
             val key = withContext(Dispatchers.IO) { runCatching { keyStore.get() }.getOrNull() } ?: return
             val costs = withContext(Dispatchers.IO) { usageClient.fetch(key) }
             val usdPerEur = withContext(Dispatchers.IO) { ecbRate.usdPerEur() }
+            if (gen != usageFetchGen) return
             if (costs == null || !costs.hasAny) {
                 usageFailed = true
                 usageToday = null
@@ -147,9 +150,9 @@ fun PhotoTagAiSettingsScreen(onClickBack: () -> Unit) {
                 showEurHint = usdPerEur != null
             }
         } catch (_: Exception) {
-            usageFailed = true
+            if (gen == usageFetchGen) usageFailed = true
         } finally {
-            usageLoading = false
+            if (gen == usageFetchGen) usageLoading = false
         }
     }
     var enabled by remember {
@@ -240,6 +243,14 @@ fun PhotoTagAiSettingsScreen(onClickBack: () -> Unit) {
                                 withContext(Dispatchers.IO) { keyStore.set(trimmed) }
                                 keyInput = ""
                                 keyStored = true
+                                usageFetchGen++
+                                usageFailed = false
+                                usageToday = null
+                                usageWeek = null
+                                usageMonth = null
+                                usageTotal = null
+                                showEurHint = false
+                                refreshUsage()
                                 toast = Res.string.poi_photo_ai_key_saved
                             } catch (_: Exception) {
                                 toast = Res.string.poi_photo_ai_key_test_invalid

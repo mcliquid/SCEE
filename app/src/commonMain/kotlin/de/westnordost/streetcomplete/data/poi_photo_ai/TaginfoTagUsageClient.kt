@@ -7,6 +7,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
@@ -50,7 +51,11 @@ class TaginfoTagUsageClient(
             if (cached != null) result[id] = cached.count else missing.add(id)
         }
         if (missing.isNotEmpty()) {
-            val fetched = runCatching { queryApi(missing) }.getOrElse {
+            val fetched = try {
+                queryApi(missing)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
                 missing.associateWith { TaginfoUsageCount.Unavailable }
             }
             for ((id, count) in fetched) {

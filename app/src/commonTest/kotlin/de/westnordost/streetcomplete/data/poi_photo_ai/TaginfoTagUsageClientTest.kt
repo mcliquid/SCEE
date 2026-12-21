@@ -4,6 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -78,6 +79,23 @@ class TaginfoTagUsageClientTest {
         val client = TaginfoTagUsageClient(http)
         assertTrue(client.usageCounts(listOf("name" to "Acme")).isEmpty())
         assertEquals(0, calls)
+        http.close()
+    }
+
+    @Test fun cancellationDoesNotCacheUnavailable() = runBlocking {
+        var calls = 0
+        val http = HttpClient(MockEngine {
+            if (calls++ == 0) throw CancellationException("left review")
+            respond("""{"data":[{"key":"shop","value":"bakery","count_all":2}]}""", HttpStatusCode.OK)
+        })
+        val client = TaginfoTagUsageClient(http)
+        try {
+            client.usageCounts(listOf("shop" to "bakery"))
+        } catch (_: CancellationException) {
+            // expected
+        }
+        assertEquals(TaginfoUsageCount.Known(2), client.usageCount("shop", "bakery"))
+        assertEquals(2, calls)
         http.close()
     }
 

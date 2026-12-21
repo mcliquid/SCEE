@@ -11,12 +11,19 @@ class PhotoTagTaginfoEligibilityTest {
     }
 
     @Test fun rejectsPersonalOrFreeText() {
-        assertFalse(photoTagEligibleForTaginfo("name", "Bakery"))
-        assertFalse(photoTagEligibleForTaginfo("phone", "+49123456789"))
-        assertFalse(photoTagEligibleForTaginfo("website", "https://example.com"))
-        assertFalse(photoTagEligibleForTaginfo("addr:street", "Main_Street"))
+        assertFalse(photoTagEligibleForTaginfo("name", "bakery"))
+        assertFalse(photoTagEligibleForTaginfo("name:en", "acme"))
+        assertFalse(photoTagEligibleForTaginfo("operator:short", "smith"))
+        assertFalse(photoTagEligibleForTaginfo("ref:vatin", "123456789"))
+        assertFalse(photoTagEligibleForTaginfo("phone", "4912345"))
+        assertFalse(photoTagEligibleForTaginfo("website", "https_example_com"))
+        assertFalse(photoTagEligibleForTaginfo("addr:street", "main_street"))
         assertFalse(photoTagEligibleForTaginfo("brand", "acme"))
-        assertFalse(photoTagEligibleForTaginfo("opening_hours", "Mo-Fr 09:00-18:00"))
+        assertFalse(photoTagEligibleForTaginfo("opening_hours", "mo_fr"))
+    }
+
+    @Test fun allowsListedCompoundPaymentTags() {
+        assertTrue(photoTagEligibleForTaginfo("payment:credit_cards", "yes"))
     }
 
     @Test fun rejectsNonStandardValues() {

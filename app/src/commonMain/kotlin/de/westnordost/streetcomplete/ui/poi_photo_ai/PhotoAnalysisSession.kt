@@ -19,6 +19,7 @@ class PhotoAnalysisSession {
     var selectedFile by mutableStateOf<PlatformFile?>(null)
         private set
     private var generation = 0
+    val analysisToken: Int get() = generation
     private var request: Job? = null
     private var prepared: PhotoTagFingerprint? = null
     var jpeg by mutableStateOf<ByteArray?>(null)

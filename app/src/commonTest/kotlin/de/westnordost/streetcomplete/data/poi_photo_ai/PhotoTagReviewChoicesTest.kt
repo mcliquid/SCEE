@@ -29,6 +29,26 @@ class PhotoTagReviewChoicesTest {
         assertFalse("website" in review.result)
     }
 
+    @Test fun uncertainRowsStayUntickedByDefaultRegardlessOfTaginfo() {
+        val response = PhotoTagResponse(
+            pois = listOf(
+                PhotoTagPoi(
+                    business = "X",
+                    tags = listOf(
+                        PhotoTagSuggestion("x", "cuisine", "italian", "inferred", "clear", ""),
+                    ),
+                ),
+            ),
+        )
+        val proposals = engine.buildProposals(response, 0, emptyMap()).rows
+        val review = reviewPhotoTags(
+            emptyMap(), emptyMap(), proposals, false, emptyMap(), featureDictionary, isNewPlace = true,
+        )
+        val uncertain = review.uncertainRows.single { it.key == "cuisine" }
+        assertFalse(uncertain.ticked)
+        assertFalse("cuisine" in review.result)
+    }
+
     @Test fun rowsStayEnabledWhileSuccessorQuestionOpen() {
         val target = node(1, tags = mapOf("shop" to "supermarket", "brand" to "ALDI", "name" to "ALDI"), pos = LatLon(0.0, 0.0))
         val response = PhotoTagResponse(

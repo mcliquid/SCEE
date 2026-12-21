@@ -244,6 +244,7 @@ import de.westnordost.streetcomplete.data.poi_photo_ai.configureOpenRouterClient
 import de.westnordost.streetcomplete.data.poi_photo_ai.OpenRouterKeyCheck
 import de.westnordost.streetcomplete.data.poi_photo_ai.OpenRouterPhotoTagClient
 import de.westnordost.streetcomplete.data.poi_photo_ai.PhotoTagProposalEngine
+import de.westnordost.streetcomplete.data.poi_photo_ai.TaginfoTagUsageClient
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.io.files.FileSystem
 import kotlinx.io.files.SystemFileSystem
@@ -286,6 +287,7 @@ val commonModule = module {
         HttpClient { configureOpenRouterClient() }
     } onClose { it?.close() }
     single { OpenRouterPhotoTagClient(get(named("openRouterHttp"))) }
+    single { TaginfoTagUsageClient(get()) }
     single { OpenRouterKeyCheck(get(named("openRouterHttp"))) }
     single { PhotoTagProposalEngine(get()) }
     single { RouteQuestService(get(), get(), get(), get()) }

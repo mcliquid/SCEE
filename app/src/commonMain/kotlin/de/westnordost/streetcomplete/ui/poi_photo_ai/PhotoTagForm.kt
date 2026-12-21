@@ -619,6 +619,12 @@ fun PhotoTagForm(
                 isNewPlace = targetEl == null,
                 countryCode = countryInfo.osmFeaturesCountryCode,
             )
+            val taginfoLoadKey = "${session.analysis.analysisToken}:$idx:" +
+                review.uncertainRows.joinToString { "${it.id}=${it.key}:${it.newValue}" }
+            val uncertainTaginfoCounts = rememberPhotoTagUncertainTaginfoCounts(
+                review.uncertainRows,
+                taginfoLoadKey,
+            )
             val reviewTargetLabel = targetEl?.tags?.get("name")
                 ?: poiTags(idx)["name"]?.takeIf { it.isNotBlank() }
                 ?: business.takeIf { it.isNotBlank() }
@@ -669,6 +675,7 @@ fun PhotoTagForm(
                         session.step = PhotoTagFlowStep.EditTags
                     },
                     onSave = { },
+                    uncertainTaginfoCounts = uncertainTaginfoCounts,
                 )
                 },
                 fab = {

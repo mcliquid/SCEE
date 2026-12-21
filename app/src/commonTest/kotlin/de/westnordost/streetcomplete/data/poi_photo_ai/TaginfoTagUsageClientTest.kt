@@ -34,6 +34,50 @@ class TaginfoTagUsageClientTest {
         http.close()
     }
 
+    @Test fun queriesOpenTaggingKeyValuePairs() = runBlocking {
+        var tagsParam: String? = null
+        val http = HttpClient(MockEngine { request ->
+            tagsParam = request.url.parameters["tags"]
+            respond("""{"data":[]}""", HttpStatusCode.OK)
+        })
+        val client = TaginfoTagUsageClient(http)
+        client.usageCounts(
+            listOf(
+                "service:vehicle:abc" to "yes",
+                "payment:bitcoin" to "yes",
+                "diet:vegan" to "yes",
+                "x_custom_key_9" to "unknown_value_1",
+                "name" to "Acme Store",
+            ),
+        )
+        assertEquals(
+            "service:vehicle:abc=yes,payment:bitcoin=yes,diet:vegan=yes,x_custom_key_9=unknown_value_1,name=Acme Store",
+            tagsParam,
+        )
+        http.close()
+    }
+
+    @Test fun urlEncodesSpecialCharactersInTagsParameter() = runBlocking {
+        val http = HttpClient(MockEngine { request ->
+            assertTrue(request.url.encodedQuery!!.contains("tags=shop%3Dtest%26more%3D1"))
+            respond("""{"data":[]}""", HttpStatusCode.OK)
+        })
+        TaginfoTagUsageClient(http).usageCounts(listOf("shop" to "test&more=1"))
+        http.close()
+    }
+
+    @Test fun skipsEmptyOrCommaSeparatedBatchEntries() = runBlocking {
+        var calls = 0
+        val http = HttpClient(MockEngine {
+            calls++
+            respond("""{"data":[]}""", HttpStatusCode.OK)
+        })
+        val client = TaginfoTagUsageClient(http)
+        assertTrue(client.usageCounts(listOf("" to "x", "k" to "  ", "a,b" to "c")).isEmpty())
+        assertEquals(0, calls)
+        http.close()
+    }
+
     @Test fun missingRowMeansZeroUses() = runBlocking {
         val http = HttpClient(MockEngine {
             respond("""{"data":[{"key":"shop","value":"bakery","count_all":0}]}""", HttpStatusCode.OK)
@@ -67,18 +111,6 @@ class TaginfoTagUsageClientTest {
         clock += 2
         assertEquals(TaginfoUsageCount.Known(9), client.usageCount("shop", "bakery"))
         assertEquals(2, calls)
-        http.close()
-    }
-
-    @Test fun skipsIneligibleTagsWithoutRequest() = runBlocking {
-        var calls = 0
-        val http = HttpClient(MockEngine {
-            calls++
-            respond("""{"data":[]}""", HttpStatusCode.OK)
-        })
-        val client = TaginfoTagUsageClient(http)
-        assertTrue(client.usageCounts(listOf("name" to "Acme")).isEmpty())
-        assertEquals(0, calls)
         http.close()
     }
 

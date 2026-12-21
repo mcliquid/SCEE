@@ -24,6 +24,13 @@ sealed class TaginfoUsageCount {
 
 internal fun taginfoTagCacheKey(key: String, value: String): String = "$key=$value"
 
+/** Only key+value are sent; reject empty inputs and commas (Taginfo batch separator). */
+internal fun taginfoTagRequestable(key: String, value: String): Boolean {
+    val k = key.trim()
+    val v = value.trim()
+    return k.isNotEmpty() && v.isNotEmpty() && ',' !in k && ',' !in v
+}
+
 /** Public Taginfo API (`/api/4/tags/list`) with 24h cache and serialized fetches. */
 class TaginfoTagUsageClient(
     private val http: HttpClient,
@@ -41,7 +48,7 @@ class TaginfoTagUsageClient(
 
     suspend fun usageCounts(tags: List<Pair<String, String>>): Map<String, TaginfoUsageCount> = mutex.withLock {
         val ids = tags.mapNotNull { (key, value) ->
-            if (!photoTagEligibleForTaginfo(key, value)) null else taginfoTagCacheKey(key, value)
+            if (!taginfoTagRequestable(key, value)) null else taginfoTagCacheKey(key.trim(), value.trim())
         }.distinct()
         if (ids.isEmpty()) return@withLock emptyMap()
         val result = mutableMapOf<String, TaginfoUsageCount>()

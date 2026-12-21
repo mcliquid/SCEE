@@ -1,4 +1,5 @@
 ﻿# Last streetcomplete/master commit whose changes are already in the SCEE-mc tree
 # (via squash and/or cherry-pick). Next integration: only commits after this SHA.
 # Update with scripts/Integrate-StreetCompleteUpstream.ps1 after each successful run.
-67397b7689a1dab42652287b03241c31601174ce
+# MapLibre 0.22 (43216b7a45) and merge 2c972aa6f2 intentionally deferred.
+4a1c3c438569d8422333642a928374bf65d573e4

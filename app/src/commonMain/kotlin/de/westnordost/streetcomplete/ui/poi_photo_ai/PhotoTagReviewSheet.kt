@@ -28,7 +28,11 @@ import de.westnordost.streetcomplete.resources.poi_photo_ai_replace_different
 import de.westnordost.streetcomplete.resources.poi_photo_ai_replace_same
 import de.westnordost.streetcomplete.resources.poi_photo_ai_review_apply_editor
 import de.westnordost.streetcomplete.resources.poi_photo_ai_review_removed
+import de.westnordost.streetcomplete.data.poi_photo_ai.TaginfoUsageCount
 import de.westnordost.streetcomplete.resources.poi_photo_ai_review_uncertain
+import de.westnordost.streetcomplete.resources.poi_photo_ai_review_uncertain_usage
+import de.westnordost.streetcomplete.resources.poi_photo_ai_taginfo_uses
+import de.westnordost.streetcomplete.util.locale.NumberFormatter
 import de.westnordost.streetcomplete.resources.poi_photo_ai_review_unusable
 import de.westnordost.streetcomplete.resources.poi_photo_ai_review_view_tags
 import de.westnordost.streetcomplete.resources.poi_photo_ai_review_no_new_tags
@@ -49,6 +53,7 @@ fun PhotoTagReviewSheet(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
     saveFab: @Composable () -> Unit = {},
+    uncertainTaginfoCounts: Map<String, TaginfoUsageCount> = emptyMap(),
 ) {
     Column(modifier.padding(bottom = 88.dp)) {
         targetLabel?.let {
@@ -114,7 +119,9 @@ fun PhotoTagReviewSheet(
                 style = MaterialTheme.typography.caption,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
-            review.uncertainRows.forEach { row -> ReviewRow(row, onToggleRow) }
+            review.uncertainRows.forEach { row ->
+                ReviewRow(row, onToggleRow, taginfoUsageForRow(row, uncertainTaginfoCounts))
+            }
         }
         if (review.unusableKeys.isNotEmpty()) {
             val keys = review.unusableKeys.sorted().joinToString(", ")
@@ -146,7 +153,11 @@ fun PhotoTagReviewSheet(
 }
 
 @Composable
-private fun ReviewRow(row: PhotoTagReviewRow, onToggle: (String, Boolean) -> Unit) {
+private fun ReviewRow(
+    row: PhotoTagReviewRow,
+    onToggle: (String, Boolean) -> Unit,
+    taginfoUsage: TaginfoUsageCount? = null,
+) {
     val mono = MaterialTheme.typography.body2.copy(fontFamily = FontFamily.Monospace)
     val desc = buildString {
         append(row.key)
@@ -164,6 +175,16 @@ private fun ReviewRow(row: PhotoTagReviewRow, onToggle: (String, Boolean) -> Uni
             modifier = Modifier.testTag("photo_tag_review_cb_${row.id}"),
         )
         Column(Modifier.padding(top = 12.dp).weight(1f)) {
+            if (row.uncertain && taginfoUsage is TaginfoUsageCount.Known) {
+                val formatted = NumberFormatter(maxFractionDigits = 0, useGrouping = true)
+                    .format(taginfoUsage.total)
+                val uses = stringResource(Res.string.poi_photo_ai_taginfo_uses, formatted)
+                Text(
+                    stringResource(Res.string.poi_photo_ai_review_uncertain_usage, uses),
+                    style = MaterialTheme.typography.caption,
+                    modifier = Modifier.testTag("photo_tag_taginfo_${row.id}"),
+                )
+            }
             Text(row.key, style = mono)
             when {
                 row.oldValue != null -> Column(Modifier.fillMaxWidth()) {

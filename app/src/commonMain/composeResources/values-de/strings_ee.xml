@@ -975,6 +975,8 @@
     <string name="poi_photo_ai_replace_different">Jetzt ein anderer Ort</string>
     <string name="poi_photo_ai_replace_same">Noch der gleiche Ort</string>
     <string name="poi_photo_ai_review_uncertain">Unsicher</string>
+    <string name="poi_photo_ai_review_uncertain_usage">Unsicher · %1$s</string>
+    <string name="poi_photo_ai_taginfo_uses">%1$s Verwendungen</string>
     <string name="poi_photo_ai_review_removed">Bei Ersetzung entfernt: %1$s</string>
     <string name="poi_photo_ai_review_apply_editor">In Editor übernehmen</string>
     <string name="poi_photo_ai_review_no_new_tags">Keine neuen oder abweichenden Tags gefunden.</string>

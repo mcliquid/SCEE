@@ -1167,6 +1167,8 @@ Out of the box SCEE is configured to behave very similar to StreetComplete.</str
     <string name="poi_photo_ai_replace_different">Different place now</string>
     <string name="poi_photo_ai_replace_same">Still same place</string>
     <string name="poi_photo_ai_review_uncertain">Uncertain</string>
+    <string name="poi_photo_ai_review_uncertain_usage">Uncertain · %1$s</string>
+    <string name="poi_photo_ai_taginfo_uses">%1$s uses</string>
     <string name="poi_photo_ai_review_removed">Removed when replacing: %1$s</string>
     <string name="poi_photo_ai_review_apply_editor">Apply in editor</string>
     <string name="poi_photo_ai_review_no_new_tags">No new or differing tags found.</string>

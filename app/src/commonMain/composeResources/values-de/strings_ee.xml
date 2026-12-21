@@ -966,6 +966,16 @@
     <string name="poi_photo_ai_key_test_ok">API-Key gültig</string>
     <string name="poi_photo_ai_key_test_invalid">API-Key ungültig</string>
     <string name="poi_photo_ai_model_title">Modell</string>
+    <string name="poi_photo_ai_usage_title">API-Nutzung (OpenRouter)</string>
+    <string name="poi_photo_ai_usage_today">Heute</string>
+    <string name="poi_photo_ai_usage_week">Diese Woche</string>
+    <string name="poi_photo_ai_usage_month">Diesen Monat</string>
+    <string name="poi_photo_ai_usage_total">Gesamt</string>
+    <string name="poi_photo_ai_usage_refresh">Nutzung aktualisieren</string>
+    <string name="poi_photo_ai_usage_dashboard">OpenRouter-Nutzungsübersicht</string>
+    <string name="poi_photo_ai_usage_unavailable">Nutzungsdaten nicht verfügbar</string>
+    <string name="poi_photo_ai_usage_eur_hint">EUR-Beträge nutzen einen ungefähren EZB-Referenzkurs.</string>
+    <string name="poi_photo_ai_usage_unset">—</string>
     <string name="poi_photo_ai_unsupported_platform">API-Key-Speicher nur auf Android verfügbar.</string>
     <string name="poi_photo_ai_network_error">Netzwerkfehler. Verbindung prüfen. Es können bereits Kosten entstanden sein.</string>
     <string name="poi_photo_ai_image_error">Bild nicht lesbar. Bitte ein gültiges Bild bis 20 MiB wählen.</string>

@@ -1,6 +1,7 @@
 package de.westnordost.streetcomplete.screens.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,13 +32,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import de.westnordost.streetcomplete.Prefs
+import de.westnordost.streetcomplete.data.poi_photo_ai.EcbUsdEurRateSource
 import de.westnordost.streetcomplete.data.poi_photo_ai.OpenRouterKeyCheck
 import de.westnordost.streetcomplete.data.poi_photo_ai.OpenRouterKeyCheckResult
+import de.westnordost.streetcomplete.data.poi_photo_ai.OpenRouterKeyUsageClient
 import de.westnordost.streetcomplete.data.poi_photo_ai.OpenRouterPhotoTagModels
+import de.westnordost.streetcomplete.data.poi_photo_ai.formatUsageCostLine
 import de.westnordost.streetcomplete.data.poi_photo_ai.supportsPoiPhotoTagAiKeyStorage
 import de.westnordost.streetcomplete.data.preferences.OpenRouterApiKeyStore
 import de.westnordost.streetcomplete.data.preferences.Preferences
@@ -59,7 +64,18 @@ import de.westnordost.streetcomplete.resources.poi_photo_ai_model_title
 import de.westnordost.streetcomplete.resources.poi_photo_ai_network_error
 import de.westnordost.streetcomplete.resources.poi_photo_ai_screen_summary
 import de.westnordost.streetcomplete.resources.poi_photo_ai_screen_title
+import de.westnordost.streetcomplete.resources.poi_photo_ai_usage_dashboard
+import de.westnordost.streetcomplete.resources.poi_photo_ai_usage_eur_hint
+import de.westnordost.streetcomplete.resources.poi_photo_ai_usage_month
+import de.westnordost.streetcomplete.resources.poi_photo_ai_usage_refresh
+import de.westnordost.streetcomplete.resources.poi_photo_ai_usage_title
+import de.westnordost.streetcomplete.resources.poi_photo_ai_usage_today
+import de.westnordost.streetcomplete.resources.poi_photo_ai_usage_total
+import de.westnordost.streetcomplete.resources.poi_photo_ai_usage_unavailable
+import de.westnordost.streetcomplete.resources.poi_photo_ai_usage_unset
+import de.westnordost.streetcomplete.resources.poi_photo_ai_usage_week
 import de.westnordost.streetcomplete.resources.poi_photo_ai_unsupported_platform
+import de.westnordost.streetcomplete.ui.ktx.tryOpenUri
 import de.westnordost.streetcomplete.resources.quest_generic_confirmation_no
 import de.westnordost.streetcomplete.ui.common.BackIcon
 import de.westnordost.streetcomplete.ui.common.ToastPopup
@@ -74,10 +90,24 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 @Composable
+private fun UsageRow(label: StringResource, value: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(stringResource(label))
+        Text(value)
+    }
+}
+
+@Composable
 fun PhotoTagAiSettingsScreen(onClickBack: () -> Unit) {
     val prefs: Preferences = koinInject()
     val keyStore: OpenRouterApiKeyStore = koinInject()
     val keyCheck: OpenRouterKeyCheck = koinInject()
+    val usageClient: OpenRouterKeyUsageClient = koinInject()
+    val ecbRate: EcbUsdEurRateSource = koinInject()
+    val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope { Dispatchers.Main }
     var keyInput by remember { mutableStateOf("") }
     var keyStored by remember { mutableStateOf(false) }
@@ -86,6 +116,45 @@ fun PhotoTagAiSettingsScreen(onClickBack: () -> Unit) {
     var showDisclosure by remember { mutableStateOf(false) }
     var confirmDeleteKey by remember { mutableStateOf(false) }
     var testingKey by remember { mutableStateOf(false) }
+    var usageLoading by remember { mutableStateOf(false) }
+    var usageFailed by remember { mutableStateOf(false) }
+    var usageToday by remember { mutableStateOf<String?>(null) }
+    var usageWeek by remember { mutableStateOf<String?>(null) }
+    var usageMonth by remember { mutableStateOf<String?>(null) }
+    var usageTotal by remember { mutableStateOf<String?>(null) }
+    var showEurHint by remember { mutableStateOf(false) }
+    var usageFetchGen by remember { mutableStateOf(0) }
+
+    suspend fun refreshUsage() {
+        if (!keyStored || testingKey) return
+        val gen = usageFetchGen
+        usageLoading = true
+        usageFailed = false
+        try {
+            val key = withContext(Dispatchers.IO) { runCatching { keyStore.get() }.getOrNull() } ?: return
+            val costs = withContext(Dispatchers.IO) { usageClient.fetch(key) }
+            val usdPerEur = withContext(Dispatchers.IO) { ecbRate.usdPerEur() }
+            if (gen != usageFetchGen) return
+            if (costs == null || !costs.hasAny) {
+                usageFailed = true
+                usageToday = null
+                usageWeek = null
+                usageMonth = null
+                usageTotal = null
+            } else {
+                val unset = "—"
+                usageToday = formatUsageCostLine(costs.todayUsd, usdPerEur) ?: unset
+                usageWeek = formatUsageCostLine(costs.weekUsd, usdPerEur) ?: unset
+                usageMonth = formatUsageCostLine(costs.monthUsd, usdPerEur) ?: unset
+                usageTotal = formatUsageCostLine(costs.totalUsd, usdPerEur) ?: unset
+                showEurHint = usdPerEur != null
+            }
+        } catch (_: Exception) {
+            if (gen == usageFetchGen) usageFailed = true
+        } finally {
+            if (gen == usageFetchGen) usageLoading = false
+        }
+    }
     var enabled by remember {
         mutableStateOf(prefs.getBoolean(Prefs.POI_PHOTO_AI_ENABLED, false))
     }
@@ -101,6 +170,9 @@ fun PhotoTagAiSettingsScreen(onClickBack: () -> Unit) {
         if (enabled && !prefs.getBoolean(Prefs.POI_PHOTO_AI_DISCLOSURE_V2_ACCEPTED, false)) {
             showDisclosure = true
         }
+    }
+    LaunchedEffect(keyStored) {
+        if (keyStored) refreshUsage()
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -171,6 +243,14 @@ fun PhotoTagAiSettingsScreen(onClickBack: () -> Unit) {
                                 withContext(Dispatchers.IO) { keyStore.set(trimmed) }
                                 keyInput = ""
                                 keyStored = true
+                                usageFetchGen++
+                                usageFailed = false
+                                usageToday = null
+                                usageWeek = null
+                                usageMonth = null
+                                usageTotal = null
+                                showEurHint = false
+                                refreshUsage()
                                 toast = Res.string.poi_photo_ai_key_saved
                             } catch (_: Exception) {
                                 toast = Res.string.poi_photo_ai_key_test_invalid
@@ -223,6 +303,41 @@ fun PhotoTagAiSettingsScreen(onClickBack: () -> Unit) {
                     },
                 )
                 if (keyStored) {
+                    Text(
+                        stringResource(Res.string.poi_photo_ai_usage_title),
+                        style = MaterialTheme.typography.subtitle1,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                    if (usageFailed && !usageLoading) {
+                        Text(
+                            stringResource(Res.string.poi_photo_ai_usage_unavailable),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    }
+                    usageToday?.let { UsageRow(Res.string.poi_photo_ai_usage_today, it) }
+                    usageWeek?.let { UsageRow(Res.string.poi_photo_ai_usage_week, it) }
+                    usageMonth?.let { UsageRow(Res.string.poi_photo_ai_usage_month, it) }
+                    usageTotal?.let { UsageRow(Res.string.poi_photo_ai_usage_total, it) }
+                    if (showEurHint) {
+                        Text(
+                            stringResource(Res.string.poi_photo_ai_usage_eur_hint),
+                            style = MaterialTheme.typography.caption,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    }
+                    Preference(
+                        name = stringResource(Res.string.poi_photo_ai_usage_refresh),
+                        onClick = { if (!usageLoading && !testingKey) scope.launch { refreshUsage() } },
+                        value = {
+                            if (usageLoading) {
+                                CircularProgressIndicator(strokeWidth = 2.dp)
+                            }
+                        },
+                    )
+                    Preference(
+                        name = stringResource(Res.string.poi_photo_ai_usage_dashboard),
+                        onClick = { uriHandler.tryOpenUri("https://openrouter.ai/activity") },
+                    )
                     Text(
                         stringResource(Res.string.poi_photo_ai_key_clear),
                         color = MaterialTheme.colors.error,

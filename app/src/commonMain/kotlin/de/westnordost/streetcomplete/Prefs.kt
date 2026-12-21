@@ -91,4 +91,6 @@ object Prefs {
     const val POI_PHOTO_AI_DISCLOSURE_ACCEPTED = "poi_photo_ai_disclosure_accepted"
     /** Privacy notice v2 (includes automatic place search). Requires re-acceptance once. */
     const val POI_PHOTO_AI_DISCLOSURE_V2_ACCEPTED = "poi_photo_ai_disclosure_v2_accepted"
+    const val POI_PHOTO_AI_ECB_USD_PER_EUR = "poi_photo_ai_ecb_usd_per_eur"
+    const val POI_PHOTO_AI_ECB_USD_PER_EUR_AT = "poi_photo_ai_ecb_usd_per_eur_at"
 }

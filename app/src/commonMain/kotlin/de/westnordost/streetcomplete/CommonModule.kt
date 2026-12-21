@@ -241,7 +241,9 @@ import io.ktor.client.plugins.compression.ContentEncoding
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.http.userAgent
 import de.westnordost.streetcomplete.data.poi_photo_ai.configureOpenRouterClient
+import de.westnordost.streetcomplete.data.poi_photo_ai.EcbUsdEurRateSource
 import de.westnordost.streetcomplete.data.poi_photo_ai.OpenRouterKeyCheck
+import de.westnordost.streetcomplete.data.poi_photo_ai.OpenRouterKeyUsageClient
 import de.westnordost.streetcomplete.data.poi_photo_ai.OpenRouterPhotoTagClient
 import de.westnordost.streetcomplete.data.poi_photo_ai.PhotoTagProposalEngine
 import de.westnordost.streetcomplete.data.poi_photo_ai.TaginfoTagUsageClient
@@ -289,6 +291,8 @@ val commonModule = module {
     single { OpenRouterPhotoTagClient(get(named("openRouterHttp"))) }
     single { TaginfoTagUsageClient(get()) }
     single { OpenRouterKeyCheck(get(named("openRouterHttp"))) }
+    single { OpenRouterKeyUsageClient(get(named("openRouterHttp"))) }
+    single { EcbUsdEurRateSource(get(), get()) }
     single { PhotoTagProposalEngine(get()) }
     single { RouteQuestService(get(), get(), get(), get()) }
     single<FileSystem> { SystemFileSystem }

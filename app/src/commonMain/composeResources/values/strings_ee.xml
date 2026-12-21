@@ -1158,6 +1158,16 @@ Out of the box SCEE is configured to behave very similar to StreetComplete.</str
     <string name="poi_photo_ai_key_test_ok">API key is valid</string>
     <string name="poi_photo_ai_key_test_invalid">API key invalid</string>
     <string name="poi_photo_ai_model_title">Model</string>
+    <string name="poi_photo_ai_usage_title">API usage (OpenRouter)</string>
+    <string name="poi_photo_ai_usage_today">Today</string>
+    <string name="poi_photo_ai_usage_week">This week</string>
+    <string name="poi_photo_ai_usage_month">This month</string>
+    <string name="poi_photo_ai_usage_total">Total</string>
+    <string name="poi_photo_ai_usage_refresh">Refresh usage</string>
+    <string name="poi_photo_ai_usage_dashboard">OpenRouter usage dashboard</string>
+    <string name="poi_photo_ai_usage_unavailable">Usage data unavailable</string>
+    <string name="poi_photo_ai_usage_eur_hint">EUR amounts use an approximate ECB reference rate.</string>
+    <string name="poi_photo_ai_usage_unset">—</string>
     <string name="poi_photo_ai_unsupported_platform">API key storage is only available on Android.</string>
     <string name="poi_photo_ai_network_error">Network error. Check your connection. The request may already have been billed.</string>
     <string name="poi_photo_ai_image_error">Cannot prepare image. Choose a valid image up to 20 MiB.</string>

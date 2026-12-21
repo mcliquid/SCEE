@@ -6,6 +6,7 @@ import de.westnordost.streetcomplete.util.readBundledAsset
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.russhwolf.settings.ObservableSettings
 import de.westnordost.streetcomplete.data.preferences.DesktopPreferenceStore
+import de.westnordost.streetcomplete.data.preferences.OpenRouterApiKeyStore
 import de.westnordost.streetcomplete.data.preferences.SettingsWithSnapshot
 import de.westnordost.osmfeatures.FeatureDictionary
 import de.westnordost.streetcomplete.data.Cleaner
@@ -165,4 +166,6 @@ val desktopModule = module {
     single { DesktopPeriodicCleaner { get<Cleaner>().cleanOld() } } onClose { it?.close() }
 
     single<PeriodicCleaner> { get<DesktopPeriodicCleaner>() }
+
+    single { OpenRouterApiKeyStore() }
 }

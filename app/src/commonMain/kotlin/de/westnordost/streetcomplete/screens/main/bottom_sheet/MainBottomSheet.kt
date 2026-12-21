@@ -15,6 +15,7 @@ import de.westnordost.streetcomplete.data.osm.edits.ElementEditType
 import de.westnordost.streetcomplete.data.osm.edits.MapDataWithEditsSource
 import de.westnordost.streetcomplete.data.osm.edits.addNodeEdit
 import de.westnordost.streetcomplete.data.osm.edits.create.CreateNodeAction
+import de.westnordost.streetcomplete.data.osm.edits.update_tags.createChanges
 import de.westnordost.streetcomplete.data.osm.edits.create.createInsertNodeAction
 import de.westnordost.streetcomplete.data.osm.edits.tagEdit
 import de.westnordost.streetcomplete.quests.waterway_crossing.AddWaterwayCrossing
@@ -89,6 +90,12 @@ fun MainBottomSheet(
     onSetMapOverlay: (MapOverlayContent?) -> Unit,
     onSetOverlayVisible: (Boolean) -> Unit = {},
     lastMapClick: MapClick?,
+    userGps: LatLon? = null,
+    userGpsTimeMs: Long? = null,
+    onFocusMap: suspend (LatLon) -> Unit = {},
+    onPhotoTagRetainMapPosition: () -> Unit = {},
+    onPhotoTagFinalFocus: suspend (LatLon) -> Unit = onFocusMap,
+    onPhotoTagAddressSearch: ((prefill: String, onPicked: (LatLon) -> Unit) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val questTypes: QuestTypeRegistry = koinInject()
@@ -108,12 +115,15 @@ fun MainBottomSheet(
         key: QuestKey?,
         icon: DrawableResource,
         position: LatLon,
+        onSaved: () -> Unit = {
+            onSolved(icon, position)
+            onDismiss()
+        },
     ) {
         editSubmission.run {
             onSubmitEdit(type, geometry, action, hasExtra, key) { success ->
                 if (success) {
-                    onSolved(icon, position)
-                    onDismiss()
+                    onSaved()
                 } else {
                     editSubmission.release()
                     questEditSaveFailed = true
@@ -364,20 +374,83 @@ fun MainBottomSheet(
             AddPoiForm(
                 feature = shownBottomSheet.feature,
                 position = mapPosition,
-                onAdd = {
+                onAdd = { node ->
                     submitEditAfterLocalSave(
                         addNodeEdit,
-                        ElementPointGeometry(it.position),
-                        CreateNodeAction(it.position, it.tags),
+                        ElementPointGeometry(node.position),
+                        CreateNodeAction(node.position, node.tags),
                         false,
                         null,
                         addNodeEdit.icon,
-                        it.position,
+                        node.position,
                     )
                 },
                 onDismiss = onDismissByUser,
                 onSetMapMarkers = { onSetMapMarkers(it) },
             )
+        }
+        ShownBottomSheet.PhotoTags -> {
+            val countryInfo = de.westnordost.streetcomplete.data.meta.rememberCountryInfo(mapPosition)
+            if (countryInfo != null) {
+                val mapData: MapDataWithEditsSource = koinInject()
+                var mapMarkers by remember { mutableStateOf<Iterable<Marker>?>(null) }
+                LaunchedEffect(mapMarkers) { onSetMapMarkers(mapMarkers) }
+                de.westnordost.streetcomplete.ui.poi_photo_ai.PhotoTagForm(
+                    host = de.westnordost.streetcomplete.ui.poi_photo_ai.PhotoTagHost.MapSurvey(
+                        gps = { userGps },
+                        gpsTimeMs = { userGpsTimeMs },
+                        mapCenter = { mapPosition },
+                        onFocusMap = { pos -> scope.launch { onFocusMap(pos) } },
+                        onFocusMapAwait = onPhotoTagFinalFocus,
+                        onRetainMapPositionOnClose = onPhotoTagRetainMapPosition,
+                        lastMapClick = { lastMapClick },
+                        onSetMapMarkers = { mapMarkers = it },
+                        onSubmitExisting = { element, mergedTags, onBranchSaved ->
+                            val action = de.westnordost.streetcomplete.data.osm.edits.update_tags.updateElementTagsActionOrNull(
+                                element,
+                                mergedTags.createChanges(element.tags).create(),
+                            )
+                            if (action != null) {
+                                val geom = mapData.getGeometry(element.type, element.id) ?: ElementPointGeometry(mapPosition)
+                                submitEditAfterLocalSave(
+                                    tagEdit,
+                                    geom,
+                                    action,
+                                    false,
+                                    null,
+                                    tagEdit.icon,
+                                    geom.center,
+                                    onSaved = {
+                                        onSolved(tagEdit.icon, geom.center)
+                                        editSubmission.release()
+                                        onBranchSaved()
+                                    },
+                                )
+                            }
+                        },
+                        onSubmitNew = { action, onBranchSaved ->
+                            val pin = action.position
+                            submitEditAfterLocalSave(
+                                addNodeEdit,
+                                ElementPointGeometry(pin),
+                                action,
+                                false,
+                                null,
+                                addNodeEdit.icon,
+                                pin,
+                                onSaved = {
+                                    onSolved(addNodeEdit.icon, pin)
+                                    editSubmission.release()
+                                    onBranchSaved()
+                                },
+                            )
+                        },
+                    ),
+                    countryInfo = countryInfo,
+                    onDismiss = onDismissByUser,
+                    onRequestAddressSearch = onPhotoTagAddressSearch,
+                )
+            }
         }
         is ShownBottomSheet.InsertNode -> {
             var selected by remember { mutableStateOf<Pair<Feature, PositionOnWay>?>(null) }

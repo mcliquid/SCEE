@@ -48,7 +48,7 @@ import de.westnordost.streetcomplete.ui.common.quest.AnswerItem
 import de.westnordost.streetcomplete.ui.common.quest.QuestFormKeyboardLayer
 import de.westnordost.streetcomplete.ui.common.quest.LocalElement
 import de.westnordost.streetcomplete.ui.common.quest.LocalPinQuestAnswerBarOutsideScroll
-import de.westnordost.streetcomplete.ui.common.quest.LocalLastMapClick
+import de.westnordost.streetcomplete.ui.common.bottom_sheet.BottomSheetMapClickDismissEffect
 import de.westnordost.streetcomplete.ui.common.quest.MapClick
 import de.westnordost.streetcomplete.ui.common.quest.elementWithoutAccessTagsFilter
 import de.westnordost.streetcomplete.ui.common.quest.pathsAndRoadsFilter
@@ -87,6 +87,7 @@ fun OverlayForm(
     contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
     pinContent: @Composable (() -> Unit)? = null,
     onClickMap: ((MapClick) -> Boolean) = { false },
+    mapClickDismissAfterMs: Long = 0L,
     content: @Composable BoxScope.() -> Unit,
 ) {
     var confirmDiscard by remember { mutableStateOf(false) }
@@ -104,12 +105,12 @@ fun OverlayForm(
 
     val pinAnswerBarOutsideScroll = LocalPinQuestAnswerBarOutsideScroll.current
 
-    val lastMapClick = LocalLastMapClick.current
-    LaunchedEffect(lastMapClick) {
-        if (lastMapClick != null) {
-            if (!onClickMap(lastMapClick)) dismiss()
-        }
-    }
+    BottomSheetMapClickDismissEffect(
+        enabled = !confirmDiscard,
+        onDismiss = ::dismiss,
+        onClickMap = onClickMap,
+        minClickTimestamp = mapClickDismissAfterMs,
+    )
 
     @Composable
     fun createDefaultOtherAnswers(): List<AnswerItem> {

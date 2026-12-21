@@ -2,6 +2,7 @@ package de.westnordost.streetcomplete.screens.main.bottom_sheet.overlay
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -163,9 +164,11 @@ fun OverlayFormContainer(
                     )
                 }
                 OverlayFormState.EditTags -> {
+                    val base = relatedElement ?: element!!
                     EditTagsForm(
-                        onConfirmed = { onEdit(UpdateElementTagsAction(relatedElement ?: element!!, it), true, false) },
+                        onConfirmed = { onEdit(UpdateElementTagsAction(base, it), true, false) },
                         onDismiss = { showForm(OverlayFormState.Overlay) },
+                        initialTags = base.tags,
                     )
                 }
             }

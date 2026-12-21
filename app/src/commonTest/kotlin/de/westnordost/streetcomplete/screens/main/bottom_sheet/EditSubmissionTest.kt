@@ -24,6 +24,16 @@ class EditSubmissionTest {
         assertEquals(1, edits)
     }
 
+    @Test fun releaseAllowsSecondBranchSave() {
+        val submission = EditSubmission()
+        var edits = 0
+        submission.run { edits++ }
+        assertEquals(1, edits)
+        submission.release()
+        submission.run { edits++ }
+        assertEquals(2, edits)
+    }
+
     @Test fun `a new form can submit independently`() {
         var edits = 0
         EditSubmission().run { edits++ }

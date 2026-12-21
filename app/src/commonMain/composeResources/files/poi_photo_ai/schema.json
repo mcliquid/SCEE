@@ -1,0 +1,39 @@
+{
+  "type": "object",
+  "properties": {
+    "transcript": {"type": "array", "items": {"type": "string"}, "description": "Relevant text lines exactly as printed."},
+    "pois": {
+      "type": "array",
+      "description": "One entry per business and location. Empty if nothing mappable is shown.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "business": {"type": "string", "description": "Business name as printed, or empty string."},
+          "location": {"type": "string", "description": "Branch or address as printed, or empty string."},
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "evidence": {"type": "string", "description": "Exact quote from the image, or [symbol: ...]."},
+                "key": {"type": "string", "description": "OSM key."},
+                "value": {"type": "string", "description": "OSM value."},
+                "basis": {"type": "string", "enum": ["observed", "inferred"]},
+                "legibility": {"type": "string", "enum": ["clear", "ambiguous", "partial"]},
+                "note": {"type": "string", "description": "Short hint for the mapper, or empty string."}
+              },
+              "required": ["evidence", "key", "value", "basis", "legibility", "note"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["business", "location", "tags"],
+        "additionalProperties": false
+      }
+    },
+    "unreadable": {"type": "array", "items": {"type": "string"}, "description": "Relevant information that cannot be read reliably."},
+    "conflicts": {"type": "array", "items": {"type": "string"}, "description": "Contradictions or unclear assignments."}
+  },
+  "required": ["transcript", "pois", "unreadable", "conflicts"],
+  "additionalProperties": false
+}

@@ -37,7 +37,7 @@ fun createInsertNodeAction(
     is PositionOnWaySegment -> CreateNodeAction(
         positionOnWay.position,
         editedTags,
-        listOf(InsertIntoWayAt(positionOnWay.wayId, positionOnWay.segment.first, positionOnWay.segment.second))
+        listOf(InsertIntoWayAt(positionOnWay.wayId, positionOnWay.segment.first, positionOnWay.segment.second)),
     )
     is PositionOnWaysSegment -> CreateNodeAction(positionOnWay.position, editedTags, positionOnWay.insertIntoWaysAt)
     is PositionOnCrossingWaySegments -> CreateNodeAction(positionOnWay.position, editedTags, positionOnWay.insertIntoWaysAt)

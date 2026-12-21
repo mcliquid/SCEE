@@ -25,6 +25,7 @@ class StreetCompleteApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        de.westnordost.streetcomplete.ui.util.photo.PhotoCameraSession.cleanAbandoned(cacheDir)
 
         ApplicationConstants.DEBUG = de.westnordost.streetcomplete.app.BuildConfig.APPLICATION_DEBUG
         ApplicationConstants.NAME = de.westnordost.streetcomplete.app.BuildConfig.APPLICATION_USER_AGENT_NAME

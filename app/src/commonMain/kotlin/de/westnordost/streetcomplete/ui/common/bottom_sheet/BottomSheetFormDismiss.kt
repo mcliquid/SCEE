@@ -2,6 +2,10 @@ package de.westnordost.streetcomplete.ui.common.bottom_sheet
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import de.westnordost.streetcomplete.ui.common.quest.LocalLastMapClick
 import de.westnordost.streetcomplete.ui.common.quest.MapClick
@@ -24,19 +28,33 @@ internal fun shouldShowBottomSheetCloseButton(
 internal fun isQuestFormDismissEscapeKey(event: KeyEvent): Boolean =
     event.type == KeyEventType.KeyDown && event.key == Key.Escape
 
+/** Whether a map click should open the discard prompt (one-shot per click timestamp). */
+internal fun shouldDismissOnMapClick(
+    clickTimestamp: Long,
+    minClickTimestamp: Long,
+    consumedAfterMs: Long,
+): Boolean = clickTimestamp > minClickTimestamp && clickTimestamp > consumedAfterMs
+
 /** Dismiss when the user clicks the map, same as [de.westnordost.streetcomplete.ui.common.quest.QuestForm]. */
 @Composable
 internal fun BottomSheetMapClickDismissEffect(
     enabled: Boolean,
     onDismiss: () -> Unit,
     onClickMap: (MapClick) -> Boolean = { false },
+    minClickTimestamp: Long = 0L,
 ) {
-    if (!enabled) return
     val lastMapClick = LocalLastMapClick.current
-    LaunchedEffect(lastMapClick) {
-        if (lastMapClick != null && !onClickMap(lastMapClick)) {
-            onDismiss()
-        }
+    var consumedAfterMs by remember { mutableLongStateOf(minClickTimestamp) }
+    LaunchedEffect(minClickTimestamp) {
+        if (minClickTimestamp > consumedAfterMs) consumedAfterMs = minClickTimestamp
+    }
+    LaunchedEffect(lastMapClick, enabled) {
+        if (!enabled) return@LaunchedEffect
+        val click = lastMapClick ?: return@LaunchedEffect
+        if (!shouldDismissOnMapClick(click.timestamp, minClickTimestamp, consumedAfterMs)) return@LaunchedEffect
+        if (onClickMap(click)) return@LaunchedEffect
+        consumedAfterMs = click.timestamp
+        onDismiss()
     }
 }
 

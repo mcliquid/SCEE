@@ -29,6 +29,7 @@ fun EntryProviderScope<Route>.settingsEntries(backStack: NavBackStack<Route>) {
             onClickDisplaySettings = { backStack.add(Route.DisplaySettings) },
             onClickNoteSettings = { backStack.add(Route.NoteSettings) },
             onClickDataSettings = { backStack.add(Route.DataManagementSettings) },
+            onClickPhotoTagAiSettings = { backStack.add(Route.PhotoTagAiSettings) },
             onClickBack = ::goBack
         )
     }
@@ -88,5 +89,8 @@ fun EntryProviderScope<Route>.settingsEntries(backStack: NavBackStack<Route>) {
     }
     entry<Route.ManualRasterSourcesSettings> {
         ManualRasterSourcesScreen(onClickBack = ::goBack)
+    }
+    entry<Route.PhotoTagAiSettings> {
+        PhotoTagAiSettingsScreen(onClickBack = ::goBack)
     }
 }

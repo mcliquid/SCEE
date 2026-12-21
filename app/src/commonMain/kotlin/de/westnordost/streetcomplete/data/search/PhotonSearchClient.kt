@@ -25,7 +25,16 @@ fun photonLanguage(language: String): String = language.lowercase().substringBef
     .takeIf { it in setOf("de", "en", "fr") } ?: "default"
 
 enum class PlaceType { Attraction, Station, Stop, Address, Street, City, Region, Country, District, Cafe, Museum, Place }
-data class PhotonPlace(val name: String, val context: String, val position: LatLon, val type: PlaceType) {
+data class PhotonPlace(
+    val name: String,
+    val context: String,
+    val position: LatLon,
+    val type: PlaceType,
+    val street: String? = null,
+    val houseNumber: String? = null,
+    val city: String? = null,
+    val postcode: String? = null,
+) {
     val zoom: Double get() = when (type) {
         PlaceType.City -> 12.0
         PlaceType.Region -> 8.0
@@ -138,7 +147,7 @@ internal fun parsePhotonResponse(body: String): List<PhotonPlace> {
                 }
                 val context = (listOf(street) + listOfNotNull(prop("postcode"), prop("district"), prop("city"), prop("state"), prop("country")))
                     .filter { it.isNotBlank() && it != name }.distinct().joinToString(", ")
-                PhotonPlace(name, context, position, type)
+                PhotonPlace(name, context, position, type, prop("street"), prop("housenumber"), prop("city"), prop("postcode"))
             }.getOrNull()
         }
         if (features.isNotEmpty() && places.isEmpty()) throw SearchException(SearchError.InvalidResponse)

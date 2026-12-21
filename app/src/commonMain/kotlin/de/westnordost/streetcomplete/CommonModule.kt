@@ -240,12 +240,17 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.compression.ContentEncoding
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.http.userAgent
+import de.westnordost.streetcomplete.data.poi_photo_ai.configureOpenRouterClient
+import de.westnordost.streetcomplete.data.poi_photo_ai.OpenRouterKeyCheck
+import de.westnordost.streetcomplete.data.poi_photo_ai.OpenRouterPhotoTagClient
+import de.westnordost.streetcomplete.data.poi_photo_ai.PhotoTagProposalEngine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.io.files.FileSystem
 import kotlinx.io.files.SystemFileSystem
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 
 private const val OSM_API_URL_LIVE = "https://api.openstreetmap.org/api/0.6/"
 private const val OSM_API_URL_TEST = "https://master.apis.dev.openstreetmap.org/api/0.6/"
@@ -277,6 +282,12 @@ val commonModule = module {
     single<Res> { Res }
     single { PedestrianRoutingClient(get()) }
     single { de.westnordost.streetcomplete.data.search.PhotonSearchClient(get()) }
+    single(named("openRouterHttp")) {
+        HttpClient { configureOpenRouterClient() }
+    } onClose { it?.close() }
+    single { OpenRouterPhotoTagClient(get(named("openRouterHttp"))) }
+    single { OpenRouterKeyCheck(get(named("openRouterHttp"))) }
+    single { PhotoTagProposalEngine(get()) }
     single { RouteQuestService(get(), get(), get(), get()) }
     single<FileSystem> { SystemFileSystem }
 
@@ -687,6 +698,18 @@ val commonModule = module {
             get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
             get(named("FeatureDictionaryLazy")),
             get(), get(), get(), get(),
+        )
+    }
+
+    single {
+        de.westnordost.streetcomplete.data.poi_photo_ai.PhotoTagTargetResolver(
+            get(), get(), get(), get(), get(),
+        )
+    }
+
+    viewModel {
+        de.westnordost.streetcomplete.ui.poi_photo_ai.PhotoTagSessionViewModel(
+            get(), get(), get(), get(), get(),
         )
     }
 

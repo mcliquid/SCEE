@@ -85,4 +85,10 @@ object Prefs {
     const val REALLY_ALL_NOTES = "really_all_notes"
     const val ROTATE_WHILE_ZOOMING = "rotate_while_zooming"
     const val ROTATE_ANGLE_THRESHOLD = "rotate_angle_threshold"
+    /** Photo AI tag extraction (OpenRouter BYOK). Default off. */
+    const val POI_PHOTO_AI_ENABLED = "poi_photo_ai_enabled"
+    const val POI_PHOTO_AI_MODEL = "poi_photo_ai_model"
+    const val POI_PHOTO_AI_DISCLOSURE_ACCEPTED = "poi_photo_ai_disclosure_accepted"
+    /** Privacy notice v2 (includes automatic place search). Requires re-acceptance once. */
+    const val POI_PHOTO_AI_DISCLOSURE_V2_ACCEPTED = "poi_photo_ai_disclosure_v2_accepted"
 }

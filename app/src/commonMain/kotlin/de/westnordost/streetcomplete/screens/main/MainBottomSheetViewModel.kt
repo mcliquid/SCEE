@@ -134,6 +134,7 @@ class MainBottomSheetViewModelImpl(
         is MainSheetSelection.CreateNote -> ShownBottomSheet.CreateOsmNote(selection.trackpoints)
         is MainSheetSelection.EditHistory -> null
         is MainSheetSelection.InsertNode -> ShownBottomSheet.InsertNode(selection.position)
+        MainSheetSelection.PhotoTags -> ShownBottomSheet.PhotoTags
     }
 
     private val _chainedQuestSelection = MutableSharedFlow<MainSheetSelection.Quest>(
@@ -434,6 +435,12 @@ sealed interface ShownBottomSheet {
     ) : ShownBottomSheet {
         override val geometry get() = null
         override val icon get() = Res.drawable.crosshair
+    }
+
+    data object PhotoTags : ShownBottomSheet {
+        override val position get() = null
+        override val geometry get() = null
+        override val icon get() = Res.drawable.ic_add_photo_24
     }
 
     val position: LatLon?

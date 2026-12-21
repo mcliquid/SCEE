@@ -31,6 +31,10 @@ sealed interface MainSheetSelection {
     @Serializable
     data class InsertNode(val position: LatLon) : MainSheetSelection
 
+    /** Photo tag survey started from the map button (GH-78). */
+    @Serializable
+    data object PhotoTags : MainSheetSelection
+
     companion object {
         val Saver = Saver<MainSheetSelection?, String>(
             save = { selection ->

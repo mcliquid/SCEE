@@ -7,6 +7,7 @@ import android.content.SharedPreferences
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.russhwolf.settings.ObservableSettings
 import de.westnordost.streetcomplete.data.preferences.AndroidPreferenceStore
+import de.westnordost.streetcomplete.data.preferences.OpenRouterApiKeyStore
 import de.westnordost.streetcomplete.data.preferences.SettingsWithSnapshot
 import de.westnordost.osmfeatures.FeatureDictionary
 import de.westnordost.osmfeatures.create
@@ -161,4 +162,6 @@ val androidModule = module {
             androidContext().resources.displayMetrics.density
         )
     }
+
+    single { OpenRouterApiKeyStore(androidContext()) }
 }

@@ -31,17 +31,26 @@ fun rememberMainMapCameraState(
     val zoomedYet = rememberSaveable { mutableStateOf(false) }
     val mode = rememberSerializable { mutableStateOf<CameraMode>(CameraMode.Browsing) }
     return remember(mapState) {
-        MainMapCameraState(mapState, mode, isFollowingPosition, isNavigationMode, zoomedYet)
+        MainMapCameraState(
+            mode, isFollowingPosition, isNavigationMode, zoomedYet,
+            currentPosition = { mapState.cameraPosition },
+            animate = { update, animation -> mapState.animateCamera(update, animation) },
+            animateTo = mapState::animateTo,
+            setPosition = { mapState.setCameraPosition(it) },
+        )
     }
 }
 
 /** Owns camera transitions; MapLibre owns the position and the running animation. */
 class MainMapCameraState internal constructor(
-    private val map: MapState,
     mode: MutableState<CameraMode>,
     isFollowingPositionState: MutableState<Boolean>,
     isNavigationModeState: MutableState<Boolean>,
     zoomedYet: MutableState<Boolean>,
+    private val currentPosition: () -> CameraPosition,
+    private val animate: suspend (CameraUpdate, CameraAnimation) -> Unit,
+    private val animateTo: suspend (ElementGeometry, DpPadding) -> Unit,
+    private val setPosition: (CameraPosition) -> Unit,
 ) {
     private var mode by mode
 
@@ -54,7 +63,7 @@ class MainMapCameraState internal constructor(
     private var zoomedYet by zoomedYet
 
     suspend fun zoomBy(amount: Double) {
-        map.animateCamera(CameraUpdate(zoom = map.cameraPosition.zoom + amount), SnapAnimation)
+        animate(CameraUpdate(zoom = currentPosition().zoom + amount), SnapAnimation)
     }
 
     /** Start following the current position.
@@ -63,12 +72,12 @@ class MainMapCameraState internal constructor(
         if (mode !is CameraMode.Browsing) {
             // An explicit location click can recenter an open form without resuming GPS following.
             if (position != null) {
-                map.animateCamera(
-                    update = CameraUpdate(
+                animate(
+                    CameraUpdate(
                         center = position.toPosition(),
-                        zoom = if (map.cameraPosition.zoom < 17.0) LOCATE_ZOOM else null
+                        zoom = if (currentPosition().zoom < 17.0) LOCATE_ZOOM else null
                     ),
-                    animation = LocateAnimation
+                    LocateAnimation
                 )
             }
             return
@@ -87,7 +96,7 @@ class MainMapCameraState internal constructor(
         if (value) {
             animateToPositionIfFollowing(position, bearing)
         } else {
-            map.animateCamera(CameraUpdate(pitch = 0.0), SnapAnimation)
+            animate(CameraUpdate(pitch = 0.0), SnapAnimation)
         }
     }
 
@@ -116,10 +125,10 @@ class MainMapCameraState internal constructor(
     suspend fun animateToPositionIfFollowing(position: LatLon?, bearing: Double?) {
         if (mode !is CameraMode.Browsing) return
         if (!isFollowingPosition || position == null) return
-        val zoom = if (!zoomedYet && map.cameraPosition.zoom < 17.0) LOCATE_ZOOM else null
+        val zoom = if (!zoomedYet && currentPosition().zoom < 17.0) LOCATE_ZOOM else null
         zoomedYet = true
-        map.animateCamera(
-            update = CameraUpdate(
+        animate(
+            CameraUpdate(
                 center = position.toPosition(),
                 zoom = zoom,
                 bearing = if (isNavigationMode) bearing else null,
@@ -127,7 +136,7 @@ class MainMapCameraState internal constructor(
                 // browsing has no sheet padding
                 padding = DpPadding.Zero,
             ),
-            animation = LocateAnimation
+            LocateAnimation
         )
     }
 
@@ -138,7 +147,7 @@ class MainMapCameraState internal constructor(
         if (mode is CameraMode.Browsing) {
             isNavigationMode = false
         }
-        map.animateCamera(CameraUpdate(bearing = 0.0, pitch = 0.0), SnapAnimation)
+        animate(CameraUpdate(bearing = 0.0, pitch = 0.0), SnapAnimation)
     }
 
     val isSheetOpen: Boolean get() = mode is CameraMode.Sheet
@@ -151,15 +160,15 @@ class MainMapCameraState internal constructor(
     /** Zoom to the given [geometry] of the object shown in the open sheet. */
     suspend fun focus(geometry: ElementGeometry, padding: DpPadding) {
         rememberPositionBeforeSheet()
-        map.animateTo(geometry, padding)
+        animateTo(geometry, padding)
     }
 
     /** Move to the given [position] of the object shown in the open sheet. */
     suspend fun focus(position: LatLon, padding: DpPadding) {
         rememberPositionBeforeSheet()
-        map.animateCamera(
-            update = CameraUpdate(center = position.toPosition(), padding = padding),
-            animation = SnapAnimation
+        animate(
+            CameraUpdate(center = position.toPosition(), padding = padding),
+            SnapAnimation
         )
     }
 
@@ -167,7 +176,15 @@ class MainMapCameraState internal constructor(
      *  can return to it when the sheet is closed. */
     private fun rememberPositionBeforeSheet() {
         val sheet = mode as? CameraMode.Sheet ?: return
-        if (sheet.previous == null) mode = sheet.copy(previous = map.cameraPosition)
+        if (sheet.previous == null) mode = sheet.copy(previous = currentPosition())
+    }
+
+    /** Keep the current camera when the sheet closes (e.g. photo-tag save); cancel path unchanged. */
+    fun retainSavedPhotoPosition() {
+        val sheet = mode as? CameraMode.Sheet ?: return
+        isFollowingPosition = false
+        isNavigationMode = false
+        if (sheet.previous != null) mode = sheet.copy(previous = null)
     }
 
     /** Resume browsing. Returns to the user's [position] and [bearing] when following it, otherwise
@@ -183,13 +200,13 @@ class MainMapCameraState internal constructor(
             // when restoring, keep the user's current bearing and tilt because also rotating and
             // tilting back to where the camera was when the sheet was opened would be too
             // distracting and obstrusive
-            map.animateCamera(
-                update = CameraUpdate(
+            animate(
+                CameraUpdate(
                     center = sheet.previous.center,
                     zoom = sheet.previous.zoom,
                     padding = DpPadding.Zero,
                 ),
-                animation = zoomAnimation(map.cameraPosition.zoom - sheet.previous.zoom),
+                zoomAnimation(currentPosition().zoom - sheet.previous.zoom),
             )
         }
     }
@@ -199,14 +216,14 @@ class MainMapCameraState internal constructor(
         if (mode !is CameraMode.Browsing) return
         isFollowingPosition = false
         isNavigationMode = false
-        map.animateTo(geometry, padding)
+        animateTo(geometry, padding)
     }
 
     /** Move the camera immediately to the given [position]. */
     fun moveTo(position: CameraPosition) {
         isNavigationMode = false
         isFollowingPosition = false
-        map.setCameraPosition(position)
+        setPosition(position)
     }
 
     companion object {

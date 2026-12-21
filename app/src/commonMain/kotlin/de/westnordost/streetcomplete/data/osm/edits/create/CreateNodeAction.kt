@@ -21,7 +21,7 @@ import kotlinx.serialization.Serializable
 data class CreateNodeAction(
     val position: LatLon,
     val tags: Map<String, String>,
-    val insertIntoWays: List<InsertIntoWayAt> = emptyList()
+    val insertIntoWays: List<InsertIntoWayAt> = emptyList(),
 ) : ElementEditAction, IsActionRevertable {
 
     override val newElementsCount get() = NewElementsCount(1, 0, 0)

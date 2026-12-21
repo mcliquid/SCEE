@@ -102,6 +102,7 @@ fun MainScreenControls(
     metersPerDp: () -> Double?,
 
     onClickSearch: (() -> Unit)? = null,
+    onClickPhotoTagAi: (() -> Unit)? = null,
 
     // SCEE extras
     showOverlaySelector: Boolean = false,
@@ -157,6 +158,14 @@ fun MainScreenControls(
                                 androidx.compose.material.Icon(
                                     org.jetbrains.compose.resources.painterResource(de.westnordost.streetcomplete.resources.Res.drawable.ic_search_24),
                                     org.jetbrains.compose.resources.stringResource(de.westnordost.streetcomplete.resources.Res.string.place_search_hint))
+                            }
+                        }
+                        if (onClickPhotoTagAi != null) {
+                            MapButton(onClick = onClickPhotoTagAi) {
+                                androidx.compose.material.Icon(
+                                    org.jetbrains.compose.resources.painterResource(de.westnordost.streetcomplete.resources.Res.drawable.ic_add_photo_24),
+                                    org.jetbrains.compose.resources.stringResource(de.westnordost.streetcomplete.resources.Res.string.poi_photo_ai_map_action),
+                                )
                             }
                         }
                         AnimatedVisibility(messagesCount > 0) {

@@ -147,7 +147,9 @@ fun AddPoiForm(
             },
             onDismiss = onDismiss,
             originalElement = existingVertex ?: Node(0, position, feature.addTags),
-            initialTags = existingVertexInitialTags ?: existingVertex?.tags ?: feature.addTags,
+            initialTags = existingVertexInitialTags
+                ?: existingVertex?.tags
+                ?: feature.addTags,
         )
     }
     if (answer != null) {

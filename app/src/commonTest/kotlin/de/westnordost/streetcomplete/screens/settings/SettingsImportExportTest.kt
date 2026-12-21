@@ -1,6 +1,7 @@
 package de.westnordost.streetcomplete.screens.settings
 
 import de.westnordost.streetcomplete.Prefs
+import de.westnordost.streetcomplete.data.preferences.OPENROUTER_API_KEY_SETTINGS_STUB
 import de.westnordost.streetcomplete.data.preferences.Preferences
 import de.westnordost.streetcomplete.testutils.SnapshotMapSettings
 import com.russhwolf.settings.ObservableSettings
@@ -14,6 +15,34 @@ import kotlin.test.assertTrue
 class SettingsImportExportTest {
     private fun prefs(initial: Map<String, Any> = emptyMap()) =
         Preferences(SnapshotMapSettings(initial.toMutableMap()))
+
+    @Test fun `photo ai disclosure consent is blocked from export and import`() {
+        assertFalse(isExportableSettingsKey(Prefs.POI_PHOTO_AI_DISCLOSURE_ACCEPTED))
+        assertFalse(isExportableSettingsKey(Prefs.POI_PHOTO_AI_DISCLOSURE_V2_ACCEPTED))
+        assertTrue(isBlockedFromSettingsImport(Prefs.POI_PHOTO_AI_DISCLOSURE_ACCEPTED))
+        assertTrue(isBlockedFromSettingsImport(Prefs.POI_PHOTO_AI_DISCLOSURE_V2_ACCEPTED))
+        val target = prefs()
+        assertTrue(
+            readToSettings(
+                listOf("boolean settings", """{"${Prefs.POI_PHOTO_AI_DISCLOSURE_ACCEPTED}":true}"""),
+                target,
+            ),
+        )
+        assertFalse(target.getBoolean(Prefs.POI_PHOTO_AI_DISCLOSURE_ACCEPTED, false))
+    }
+
+    @Test fun `openrouter key stub is blocked from export and import`() {
+        assertFalse(isExportableSettingsKey(OPENROUTER_API_KEY_SETTINGS_STUB))
+        assertTrue(isBlockedFromSettingsImport(OPENROUTER_API_KEY_SETTINGS_STUB))
+        val target = prefs()
+        assertTrue(
+            readToSettings(
+                listOf("string settings", """{"$OPENROUTER_API_KEY_SETTINGS_STUB":"leak"}"""),
+                target,
+            ),
+        )
+        assertFalse(target.contains(OPENROUTER_API_KEY_SETTINGS_STUB))
+    }
 
     @Test fun `export round trip preserves portable settings`() {
         val store = SnapshotMapSettings(

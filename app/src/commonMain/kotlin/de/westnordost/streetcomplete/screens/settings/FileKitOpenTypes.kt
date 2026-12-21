@@ -10,6 +10,8 @@ internal val GpxOpenFilePickerType = FileKitType.File("gpx")
 
 internal val CustomGeometryOpenFilePickerType = FileKitType.File("geojson", "json")
 
+internal val PhotoTagAiImagePickerType = FileKitType.File("jpg", "jpeg", "png", "webp", "heic")
+
 /** Mirrors filekit's Windows [COMDLG_FILTERSPEC] pattern for regression tests. */
 internal fun windowsFileDialogFilterPattern(extensions: Set<String>): String =
     extensions.joinToString(";") { "*.$it" }

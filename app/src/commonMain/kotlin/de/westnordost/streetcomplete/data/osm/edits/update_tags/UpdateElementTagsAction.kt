@@ -22,7 +22,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class UpdateElementTagsAction(
     val originalElement: Element,
-    val changes: StringMapChanges
+    val changes: StringMapChanges,
 ) : ElementEditAction, IsActionRevertable {
 
     init {

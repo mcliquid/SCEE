@@ -1,5 +1,7 @@
 package de.westnordost.streetcomplete.screens.settings
 
+import de.westnordost.streetcomplete.Prefs
+import de.westnordost.streetcomplete.data.preferences.OPENROUTER_API_KEY_SETTINGS_STUB
 import de.westnordost.streetcomplete.data.preferences.Preferences
 import kotlinx.serialization.json.Json
 
@@ -15,13 +17,19 @@ internal enum class SettingsImportPolicy {
 internal fun isExportableSettingsKey(key: String): Boolean =
     !key.contains("TangramPinsSpriteSheet")
         && !key.contains("TangramIconsSpriteSheet")
+        && key != OPENROUTER_API_KEY_SETTINGS_STUB
+        && key != Prefs.POI_PHOTO_AI_DISCLOSURE_ACCEPTED
+        && key != Prefs.POI_PHOTO_AI_DISCLOSURE_V2_ACCEPTED
         && key != Preferences.OAUTH2_ACCESS_TOKEN
         && !key.contains("osm.")
         && !key.matches(perPresetQuestSettingKey)
         && !key.startsWith("custom_overlay")
 
 internal fun isBlockedFromSettingsImport(key: String): Boolean =
-    key == Preferences.OAUTH2_ACCESS_TOKEN
+    key == OPENROUTER_API_KEY_SETTINGS_STUB
+        || key == Prefs.POI_PHOTO_AI_DISCLOSURE_ACCEPTED
+        || key == Prefs.POI_PHOTO_AI_DISCLOSURE_V2_ACCEPTED
+        || key == Preferences.OAUTH2_ACCESS_TOKEN
         || key.contains("osm.")
         || key.contains("TangramPinsSpriteSheet")
         || key.contains("TangramIconsSpriteSheet")

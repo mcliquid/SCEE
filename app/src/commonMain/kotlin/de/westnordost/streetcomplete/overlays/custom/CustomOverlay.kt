@@ -70,7 +70,11 @@ class CustomOverlay(val prefs: Preferences) : Overlay {
         if (element == null) {
             val initialTags = remember { prefs.getString(getCurrentCustomOverlayPref(Prefs.CUSTOM_OVERLAY_IDX_FILTER, prefs), "").substringAfter("with ").toTags() }
             EditTagsForm(
-                onConfirmed = { on(Edit(CreateNodeAction(geometry.center, initialTags))) },
+                onConfirmed = { changes ->
+                    val tags = initialTags.toMutableMap()
+                    changes.applyTo(tags)
+                    on(Edit(CreateNodeAction(geometry.center, tags)))
+                },
                 onDismiss = { on(Action.Dismiss) },
                 originalElement = Node(0, geometry.center, initialTags)
             )

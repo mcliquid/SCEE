@@ -29,6 +29,7 @@ sealed interface Route : NavKey {
     @Serializable data object NoteSettings : Route
     @Serializable data object DataManagementSettings : Route
     @Serializable data object ManualRasterSourcesSettings : Route
+    @Serializable data object PhotoTagAiSettings : Route
 
     @Serializable data object About : Route
     @Serializable data object Changelog : Route

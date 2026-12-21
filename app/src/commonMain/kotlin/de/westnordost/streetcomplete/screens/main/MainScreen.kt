@@ -6,7 +6,12 @@ import de.westnordost.streetcomplete.data.osm.mapdata.LatLon
 import de.westnordost.streetcomplete.data.osm.edits.create.CreateNodeAction
 import de.westnordost.streetcomplete.data.osm.edits.addNodeEdit
 import de.westnordost.osmfeatures.FeatureDictionary
+import de.westnordost.streetcomplete.data.meta.CountryInfos
+import de.westnordost.streetcomplete.data.poi_photo_ai.photoTagAiAvailable
+import de.westnordost.streetcomplete.data.preferences.OpenRouterApiKeyStore
 import de.westnordost.streetcomplete.data.search.*
+import de.westnordost.streetcomplete.util.countryboundaries.CountryBoundaries
+import org.koin.core.qualifier.named
 import de.westnordost.streetcomplete.ui.LocalAppLocale
 import de.westnordost.streetcomplete.ui.common.NonPredictiveBackHandler
 import de.westnordost.streetcomplete.screens.main.map.layers.SearchTargetLayer
@@ -67,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -148,10 +154,6 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import de.westnordost.osmfeatures.GeometryType
-import de.westnordost.streetcomplete.data.meta.CountryInfos
-import de.westnordost.streetcomplete.data.meta.get
-import de.westnordost.streetcomplete.util.countryboundaries.CountryBoundaries
-import org.koin.core.qualifier.named
 import de.westnordost.streetcomplete.data.meta.get
 import de.westnordost.streetcomplete.osm.places.POPULAR_PLACE_FEATURE_IDS
 import androidx.compose.ui.input.key.Key
@@ -262,6 +264,8 @@ fun MainScreen(
     val visibleQuestsSource: VisibleQuestsSource = koinInject()
     var showAddPoiDialog by remember { mutableStateOf(false) }
     var addPoiSelection by remember { mutableStateOf<Pair<de.westnordost.osmfeatures.Feature, LatLon>?>(null) }
+    val openRouterApiKeyStore: OpenRouterApiKeyStore = koinInject()
+    val showMapPhotoTagAiButton = photoTagAiAvailable(prefs, openRouterApiKeyStore)
     val isCreateNodeEnabled by remember { derivedStateOf { selectedOverlay?.isCreateNodeEnabled == true } }
 
     val isAutoSync by viewModel.isAutoSync.collectAsState()
@@ -314,6 +318,7 @@ fun MainScreen(
     }
 
     var pendingSheetSelection by remember { mutableStateOf<MainSheetSelection?>(null) }
+    var photoTagAddressPickCallback by remember { mutableStateOf<((LatLon) -> Unit)?>(null) }
 
     val sheetSelection = sheet.selection
     val shownBottomSheet = sheet.shownBottomSheet
@@ -861,6 +866,9 @@ fun MainScreen(
                     viewModel = viewModel,
                     camera = mapState.cameraPosition,
                     onClickSearch = if (!sheet.isOpen) ({ showSearchTargetActions = false; placeSearch.open() }) else null,
+                    onClickPhotoTagAi = if (!sheet.isOpen && showMapPhotoTagAiButton) ({
+                        sheet.show(MainSheetSelection.PhotoTags)
+                    }) else null,
                 )
             },
         )
@@ -959,21 +967,36 @@ fun MainScreen(
             }
         }
 
-        if (searchState.open && !sheet.isOpen) {
-            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(horizontal = 8.dp, vertical = 4.dp), contentAlignment = Alignment.TopCenter) {
+        val photoTagSearchOpen = photoTagAddressPickCallback != null
+        if (searchState.open && (!sheet.isOpen || photoTagSearchOpen)) {
+            val searchPanelModifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .let { if (photoTagSearchOpen) it.zIndex(24f) else it }
+            Box(searchPanelModifier, contentAlignment = Alignment.TopCenter) {
                 PlaceSearchPanel(searchState,
                     onQuery = { text ->
                         val camera = mapState.cameraPosition
                         placeSearch.update(PhotonQuery(text, camera.center.toLatLon(), camera.zoom, searchLanguage))
                     },
-                    onClose = placeSearch::close,
+                    onClose = {
+                        photoTagAddressPickCallback = null
+                        placeSearch.close()
+                    },
                     onRetry = placeSearch::retry,
                     onSelect = { place ->
-                        placeSearch.select(place)
-                        showSearchTargetActions = true
-                        val camera = mapState.cameraPosition
-                        cameraState.moveTo(camera.copy(center = place.position.toPosition(), zoom = place.zoom,
-                            pitch = 0.0, padding = DpPadding.Zero))
+                        val pick = photoTagAddressPickCallback
+                        if (pick != null) {
+                            pick(place.position)
+                            photoTagAddressPickCallback = null
+                            placeSearch.close()
+                            scope.launch { cameraState.focus(place.position, sheetPadding) }
+                        } else {
+                            placeSearch.select(place)
+                            showSearchTargetActions = true
+                            val camera = mapState.cameraPosition
+                            cameraState.moveTo(camera.copy(center = place.position.toPosition(), zoom = place.zoom,
+                                pitch = 0.0, padding = DpPadding.Zero))
+                        }
                     })
             }
         }
@@ -1047,6 +1070,21 @@ fun MainScreen(
                         onSetMapOverlay = { if (id == sheet.id) sheet.formMapOverlay = it },
                         onSetOverlayVisible = { if (id == sheet.id) formOverlayVisible = it },
                         lastMapClick = sheet.lastMapClick,
+                        userGps = location?.position?.toLatLon(),
+                        userGpsTimeMs = location?.measuredAt?.toEpochMilliseconds(),
+                        onFocusMap = { pos -> cameraState.focus(pos, sheetPadding) },
+                        onPhotoTagRetainMapPosition = cameraState::retainSavedPhotoPosition,
+                        onPhotoTagFinalFocus = { cameraState.focus(it, DpPadding.Zero) },
+                        onPhotoTagAddressSearch = { prefill, onPicked ->
+                            photoTagAddressPickCallback = onPicked
+                            placeSearch.open()
+                            val camera = mapState.cameraPosition
+                            if (prefill.isNotBlank()) {
+                                placeSearch.update(
+                                    PhotonQuery(prefill, camera.center.toLatLon(), camera.zoom, searchLanguage),
+                                )
+                            }
+                        },
                     )
                     }
                 }
@@ -1134,11 +1172,11 @@ fun MainScreen(
             feature = feature,
             position = placementPosition,
             submitPosition = { getCrosshairPosition(addPoiAnchorPadding) },
-            onAdd = {
+            onAdd = { node ->
                 mainBottomSheetViewModel.submitEdit(
                     addNodeEdit,
-                    ElementPointGeometry(it.position),
-                    CreateNodeAction(it.position, it.tags),
+                    ElementPointGeometry(node.position),
+                    CreateNodeAction(node.position, node.tags),
                 )
                 closeAddPoi()
             },
@@ -1146,6 +1184,7 @@ fun MainScreen(
             onSetMapMarkers = { sheet.formMarkers = it.toList() },
         )
     }
+
 
     if (textIntentUri != null) {
         AlertDialog(

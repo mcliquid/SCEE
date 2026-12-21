@@ -22,6 +22,7 @@ fun ShownBottomSheet.placementAnchorKind(): PlacementAnchorKind = when (this) {
     is ShownBottomSheet.OsmQuest -> PlacementAnchorKind.MapViewportCenter
     is ShownBottomSheet.OsmNoteQuest -> PlacementAnchorKind.MapViewportCenter
     is ShownBottomSheet.ExternalSourceQuest -> PlacementAnchorKind.MapViewportCenter
+    ShownBottomSheet.PhotoTags -> PlacementAnchorKind.MapViewportCenter
 }
 
 fun PlacementAnchorKind.anchorPadding(openFormSheetPadding: DpPadding): DpPadding = when (this) {

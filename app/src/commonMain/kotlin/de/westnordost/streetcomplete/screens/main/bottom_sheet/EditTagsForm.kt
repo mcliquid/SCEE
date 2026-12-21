@@ -1,5 +1,6 @@
 package de.westnordost.streetcomplete.screens.main.bottom_sheet
 
+import de.westnordost.streetcomplete.data.poi_photo_ai.TagEditorDraft
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,10 +17,12 @@ import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.ProvideTextStyle
 import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,6 +46,10 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import de.westnordost.osmfeatures.FeatureDictionary
 import de.westnordost.streetcomplete.Prefs
+import de.westnordost.streetcomplete.data.preferences.OpenRouterApiKeyStore
+import de.westnordost.streetcomplete.data.poi_photo_ai.photoTagAiAvailable
+import de.westnordost.streetcomplete.ui.poi_photo_ai.PhotoTagForm
+import de.westnordost.streetcomplete.ui.poi_photo_ai.PhotoTagHost
 import de.westnordost.streetcomplete.data.meta.CountryInfo
 import de.westnordost.streetcomplete.data.meta.rememberCountryInfo
 import de.westnordost.streetcomplete.data.meta.get
@@ -99,16 +106,21 @@ fun EditTagsForm(
     /** Tags shown initially. The result passed to [onConfirmed] is always the diff to the tags of
      *  [originalElement], so tags that are neither shown nor edited are never touched. */
     initialTags: Map<String, String> = originalElement.tags,
+    enablePhotoTagAiButton: Boolean = true,
 ) {
     val mapDataSource: MapDataWithEditsSource = koinInject()
     val featureDictionary: FeatureDictionary = koinInject()
     val prefs: Preferences = koinInject()
     val osmQuestController: OsmQuestController = koinInject()
+    val openRouterApiKeyStore: OpenRouterApiKeyStore = koinInject()
     val geometry = mapDataSource.getGeometry(originalElement.type, originalElement.id) ?: ElementPointGeometry((originalElement as Node).position)
     val countryInfo = rememberCountryInfo(geometry.center)
-    var updatedTags by rememberSaveable { mutableStateOf<Map<String, String>>(initialTags.toSortedMap()) }
-    val questElement = remember(updatedTags) { originalElement.copy(tags = updatedTags, timestampEdited = nowAsEpochMilliseconds()) }
+    val draft = rememberSaveable(originalElement.type, originalElement.id, saver = TagEditorDraft.saver) { TagEditorDraft(initialTags) }
+    val questElement = remember(draft.tags) { originalElement.copy(tags = draft.tags, timestampEdited = nowAsEpochMilliseconds()) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    var showPhotoTagWizard by remember { mutableStateOf(false) }
+    var photoFlowOpenedAt by remember { mutableLongStateOf(0L) }
+    val showPhotoTagAiAction = enablePhotoTagAiButton && photoTagAiAvailable(prefs, openRouterApiKeyStore)
     var shownQuest by remember { mutableStateOf<OsmQuest?>(null) }
     // last-focused tag row; index + key must still match after list edits (delete, restore, …)
     var focusedTagRow by rememberSaveable(originalElement.type.name, originalElement.id) { mutableStateOf<Int?>(null) }
@@ -117,7 +129,7 @@ fun EditTagsForm(
     val uriHandler = LocalUriHandler.current
 
     fun dismiss() {
-        if (updatedTags != initialTags) {
+        if (draft.tags != initialTags) {
             confirmDiscard = true
         } else {
             onDismiss()
@@ -125,9 +137,33 @@ fun EditTagsForm(
     }
 
     NonPredictiveBackHandler { dismiss() }
-    BottomSheetMapClickDismissEffect(enabled = !confirmDiscard, onDismiss = ::dismiss)
-    val lastFeature = remember { featureDictionary.byTags(updatedTags).isSuggestion(false).find().firstOrNull() }
-    val keySuggestions = remember { getKeySuggestions(lastFeature?.id, updatedTags, prefs).toList() }
+    BottomSheetMapClickDismissEffect(
+        enabled = !confirmDiscard && !showPhotoTagWizard,
+        onDismiss = ::dismiss,
+        minClickTimestamp = photoFlowOpenedAt,
+    )
+    val lastFeature = remember { featureDictionary.byTags(draft.tags).isSuggestion(false).find().firstOrNull() }
+    val keySuggestions = remember { getKeySuggestions(lastFeature?.id, draft.tags, prefs).toList() }
+
+    if (showPhotoTagWizard) {
+        PhotoTagForm(
+            host = PhotoTagHost.Editor(
+                element = originalElement,
+                baseTags = { draft.tags },
+                onApplyTags = { reviewBase, result ->
+                    draft.accept(reviewBase, result)
+                    photoFlowOpenedAt = kotlin.time.Clock.System.now().toEpochMilliseconds()
+                    showPhotoTagWizard = false
+                },
+            ),
+            countryInfo = countryInfo,
+            onDismiss = {
+                photoFlowOpenedAt = kotlin.time.Clock.System.now().toEpochMilliseconds()
+                showPhotoTagWizard = false
+            },
+        )
+        return
+    }
 
     if (shownQuest == null) // better don't show behind the quest form, can still interact with some parts!
     BottomSheetFormScaffold(
@@ -139,12 +175,12 @@ fun EditTagsForm(
                     val scope = rememberCoroutineScope { Dispatchers.IO }
                     var questsJob by remember { mutableStateOf<Job?>(null) }
                     var quests by remember { mutableStateOf<List<OsmQuest>>(emptyList()) }
-                    LaunchedEffect(Unit) { quests = osmQuestController.createNonPoiQuestsForElement(originalElement.copy(tags = updatedTags, timestampEdited = nowAsEpochMilliseconds()), geometry) }
-                    LaunchedEffect(updatedTags) {
+                    LaunchedEffect(Unit) { quests = osmQuestController.createNonPoiQuestsForElement(originalElement.copy(tags = draft.tags, timestampEdited = nowAsEpochMilliseconds()), geometry) }
+                    LaunchedEffect(draft.tags) {
                         questsJob?.cancel()
                         questsJob = scope.launch {
                             delay(500.milliseconds)
-                            quests = osmQuestController.createNonPoiQuestsForElement(originalElement.copy(tags = updatedTags, timestampEdited = nowAsEpochMilliseconds()), geometry)
+                            quests = osmQuestController.createNonPoiQuestsForElement(originalElement.copy(tags = draft.tags, timestampEdited = nowAsEpochMilliseconds()), geometry)
                         }
                     }
                     FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -154,7 +190,7 @@ fun EditTagsForm(
                             }
                         }
                     }
-                    updatedTags.entries.forEachIndexed { index, (k, v) ->
+                    draft.tags.entries.forEachIndexed { index, (k, v) ->
                         // todo: width is weird, why is 0.4 and 0.8 necessary to have almost equal widths? this has weird effect on AutoCompleteTextField dropdown
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -197,11 +233,11 @@ fun EditTagsForm(
                                 value = key,
                                 onValueChange = {
                                     // use entries here, because we want to preserve the order in the map
-                                    val entries = updatedTags.entries.mapTo(mutableListOf()) { it.key to it.value }
+                                    val entries = draft.tags.entries.mapTo(mutableListOf()) { it.key to it.value }
                                     val i = entries.indexOfFirst { it.first == key.text }
                                     entries[i] = it.text to entries[i].second
                                     key = it
-                                    updatedTags = mapOf(*entries.toTypedArray())
+                                    draft.tags = mapOf(*entries.toTypedArray())
                                 },
                                 modifier = Modifier.fillMaxWidth(0.4f).then(trackFocus).focusRequester(keyFocusRequester),
                                 suggestions = keySuggestions,
@@ -214,10 +250,10 @@ fun EditTagsForm(
                             AutoCompleteTextField(
                                 value = value,
                                 onValueChange = {
-                                    val m = updatedTags.toMutableMap()
+                                    val m = draft.tags.toMutableMap()
                                     m[key.text] = it.text
                                     value = it
-                                    updatedTags = m
+                                    draft.tags = m
                                 },
                                 modifier = Modifier.fillMaxWidth(0.8f).then(trackFocus).focusRequester(valueFocusRequester),
                                 suggestions = valueSuggestions,
@@ -233,12 +269,12 @@ fun EditTagsForm(
                                         onClick = {
                                             if (value.text.isNotEmpty()) {
                                                 value = TextFieldValue()
-                                                updatedTags += key.text to ""
+                                                draft.tags += key.text to ""
                                             } else {
-                                                updatedTags -= key.text
+                                                draft.tags -= key.text
                                             }
                                         },
-                                        onLongClick = { updatedTags -= key.text }
+                                        onLongClick = { draft.tags -= key.text }
                                     )
                                     .semantics { contentDescription = deleteDescription },
                                 contentAlignment = Alignment.Center,
@@ -264,12 +300,25 @@ fun EditTagsForm(
                     }
                     FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically) {
                         IconButton(
-                            { updatedTags += emptyEntry },
+                            { draft.tags += emptyEntry },
                             Modifier.size(56.dp)
                         ) { Icon(painterResource(Res.drawable.ic_add_24), "add tag") }
-                        // wiki documentation for the focused tag, using its current (unsaved) key and value
+                        if (showPhotoTagAiAction) {
+                            IconButton(
+                                onClick = {
+                                    photoFlowOpenedAt = kotlin.time.Clock.System.now().toEpochMilliseconds()
+                                    showPhotoTagWizard = true
+                                },
+                                modifier = Modifier.size(56.dp),
+                            ) {
+                                Icon(
+                                    painterResource(Res.drawable.ic_add_photo_24),
+                                    stringResource(Res.string.poi_photo_ai_editor_action),
+                                )
+                            }
+                        }
                         val focusedTag = focusedTagRow?.let { row ->
-                            updatedTags.entries.elementAtOrNull(row)
+                            draft.tags.entries.elementAtOrNull(row)
                                 ?.takeIf { it.key == focusedTagKeyAtRow }
                         }
                         IconButton(
@@ -300,7 +349,7 @@ fun EditTagsForm(
                                 ?.let { Json.decodeFromString(it) }
                             } catch (_: Exception) { null }
                             if (previousTagsForFeature?.isNotEmpty() == true && previousTagsForFeature != originalElement.tags)
-                                IconButton({ updatedTags = previousTagsForFeature.toSortedMap() }, Modifier.size(56.dp)) {
+                                IconButton({ draft.tags = previousTagsForFeature.toSortedMap() }, Modifier.size(56.dp)) {
                                     Icon(painterResource(Res.drawable.ic_undo_24), "redo", modifier = Modifier.scale(-0.7f, 0.7f))
                                 }
                         }
@@ -310,9 +359,9 @@ fun EditTagsForm(
         },
         fab = {
             FloatingOkButton(
-                visible = tagsChangedAndOk(originalElement, updatedTags, mapDataSource),
+                visible = tagsChangedAndOk(originalElement, draft.tags, mapDataSource),
                 onClick = {
-                    val newTags = normalizeEditedTags(updatedTags)
+                    val newTags = normalizeEditedTags(draft.tags)
                     if (lastFeature != null)
                         newTags.forEach { (k, v) ->
                             // store key for feature
@@ -331,7 +380,7 @@ fun EditTagsForm(
                             }
                         }
 
-                    onConfirmed(editedTagsToChanges(updatedTags, originalElement.tags))
+                    onConfirmed(draft.confirm(originalElement.tags))
                 },
             )
         },
@@ -339,7 +388,10 @@ fun EditTagsForm(
     if (confirmDiscard) {
         ConfirmDiscardDialog(
             onDismissRequest = { confirmDiscard = false },
-            onConfirmed = onDismiss,
+            onConfirmed = {
+                draft.discard(initialTags)
+                onDismiss()
+            },
         )
     }
     if (shownQuest != null) {
@@ -349,7 +401,7 @@ fun EditTagsForm(
             questElement,
             geometry,
             countryInfo
-        ) { updatedTags = it }
+        ) { draft.tags = it }
     }
 }
 

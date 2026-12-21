@@ -68,6 +68,7 @@ fun SettingsScreen(
     onClickDisplaySettings: () -> Unit,
     onClickNoteSettings: () -> Unit,
     onClickDataSettings: () -> Unit,
+    onClickPhotoTagAiSettings: () -> Unit = {},
 ) {
     val hiddenQuestCount by viewModel.hiddenQuestCount.collectAsState()
     val questTypeCount by viewModel.questTypeCount.collectAsState()
@@ -310,6 +311,11 @@ fun SettingsScreen(
                 Preference(
                     name = stringResource(Res.string.pref_screen_data_management),
                     onClick = onClickDataSettings,
+                )
+                Preference(
+                    name = stringResource(Res.string.poi_photo_ai_screen_title),
+                    onClick = onClickPhotoTagAiSettings,
+                    description = stringResource(Res.string.poi_photo_ai_screen_summary),
                 )
                 if (ApplicationConstants.DEBUG) {
                     Preference(

@@ -14,6 +14,7 @@ val sceemcOAuthClientId = oauthClientIdProperty("app.sceemc.oauth2ClientId")
 val sceemcOAuthClientIdTest = oauthClientIdProperty("app.sceemc.oauth2ClientIdTest")
 
 android {
+    testOptions.unitTests.isIncludeAndroidResources = true
     namespace = "de.westnordost.streetcomplete.app"
     compileSdk {
         version = release(37) {
@@ -90,6 +91,12 @@ android {
             buildConfigField("boolean", "APPLICATION_DEBUG", "true")
             matchingFallbacks += listOf("debug", "release")
         }
+        // Test only: legacyDebug with a fake OpenRouter client (src/photoTagFake). Never use for release.
+        create("photoTagFake") {
+            initWith(getByName("legacyDebug"))
+            applicationIdSuffix = ".phototagfake"
+            matchingFallbacks += listOf("debug", "release")
+        }
         // Local release-like build with a separate data directory.
         create("perf") {
             initWith(getByName("release"))
@@ -121,6 +128,8 @@ android {
 }
 
 dependencies {
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
     implementation(project(":app"))
 
     // Kotlin
@@ -137,6 +146,7 @@ dependencies {
     implementation(libs.compose.material)
     implementation(libs.compose.resources)
     add("legacyDebugImplementation", libs.androidx.compose.uiTooling)
+    add("photoTagFakeImplementation", libs.ktor.client.mock)
 
     // location
     implementation(libs.maplibre.location)

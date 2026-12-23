@@ -16,24 +16,20 @@ import de.westnordost.streetcomplete.osm.surface_colour.SURFACE_COLOUR_KEY
 import de.westnordost.streetcomplete.osm.surface_colour.SurfaceColourAnswer
 import de.westnordost.streetcomplete.osm.surface_colour.applyCyclewaySurfaceColourAnswer
 import de.westnordost.streetcomplete.osm.surface_colour.isCrossingWay
-import de.westnordost.streetcomplete.osm.surface_colour.resolveCyclewaySurfaceColourTarget
 import de.westnordost.streetcomplete.osm.surface_colour.resolveCyclewaySurfaceColourTargetForNode
 import de.westnordost.streetcomplete.osm.surface_colour.resolveCyclewaySurfaceColourTargetForWay
 import de.westnordost.streetcomplete.resources.*
 
-/** Surveys the colour of the surface (coating) of separately mapped cycleways, the cycle part of
- *  segregated foot- and cycleways, shared foot- and cycleways and of bicycle crossings
- *  (`surface:colour` / `cycleway:surface:colour`).
+/** Surveys the colour of the surface (coating) of pedestrian and bicycle crossings (`surface:colour`
+ *  / `cycleway:surface:colour` on segregated foot- and cycle crossings), whether mapped as node or way.
  *
  *  Not to be confused with [AddCrossingMarkingsColour][de.westnordost.streetcomplete.quests.crossing_markings_colour.AddCrossingMarkingsColour]
- *  (`crossing:markings:colour`, colour of painted lines). E.g. a cycle crossing with white
- *  boundary lines but no coloured area: `crossing:markings:colour=white` + `surface:colour=none`.
+ *  (`crossing:markings:colour`). E.g. white boundary lines plus `surface:colour=none`.
  *
- *  Crossing nodes are only asked if the crossing is not (also) mapped as a crossing way, so that the
- *  same crossing is not asked twice. The colour of a crossing is never written to the crossed road. */
+ *  A crossing node is not asked when it is part of a crossing way (same physical crossing). */
 class AddCyclewaySurfaceColour : OsmElementQuestType<SurfaceColourAnswer> {
 
-    override val changesetComment = "Specify surface colours of cycleways and bicycle crossings"
+    override val changesetComment = "Specify surface colours of pedestrian and bicycle crossings"
     override val wikiLink = "Key:surface:colour"
     override val icon = Res.drawable.quest_surface_colour
     override val title = Res.string.quest_surfaceColour_title
@@ -67,8 +63,7 @@ class AddCyclewaySurfaceColour : OsmElementQuestType<SurfaceColourAnswer> {
         geometry: ElementGeometry,
         countryInfo: CountryInfo,
     ) {
-        val target = resolveCyclewaySurfaceColourTarget(element.tags) ?: return
-        AddCyclewaySurfaceColourForm(on, target)
+        AddCyclewaySurfaceColourQuestForm(on, element, geometry)
     }
 
     override fun applyAnswerTo(

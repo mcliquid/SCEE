@@ -744,7 +744,7 @@ fun getQuestTypeList(
     EE_QUEST_OFFSET + 210 to AddCyclewaySeparation(),
     EE_QUEST_OFFSET + 211 to AddRoadAttachedCyclewaySurface(),
     EE_QUEST_OFFSET + 212 to AddCrossingMarkingsColour(),
-    EE_QUEST_OFFSET + 216 to AddCyclewaySurfaceColour(), // surface:colour of cycleways / bicycle crossings; disabled by default
+    EE_QUEST_OFFSET + 216 to AddCyclewaySurfaceColour(), // crossing surface:colour; disabled by default
     EE_QUEST_OFFSET + 217 to AddRoadAttachedCyclewaySurfaceColour(), // cycleway:<side>:surface:colour; disabled by default
     EE_QUEST_OFFSET + 202 to AddWaterwayCrossing(),
     EE_QUEST_OFFSET + 203 to AddBicycleInPedestrianStreet(),

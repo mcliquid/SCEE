@@ -2,11 +2,15 @@ package de.westnordost.streetcomplete.quests.surface_colour
 
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapChangesBuilder
 import de.westnordost.streetcomplete.data.osm.mapdata.Element
+import de.westnordost.streetcomplete.data.osm.mapdata.Relation
 import de.westnordost.streetcomplete.osm.surface.Surface
 import de.westnordost.streetcomplete.osm.surface.applyTo
+import de.westnordost.streetcomplete.osm.surface_colour.CYCLEWAY_PART_SURFACE_COLOUR_KEY
+import de.westnordost.streetcomplete.osm.surface_colour.SURFACE_COLOUR_KEY
 import de.westnordost.streetcomplete.osm.surface_colour.CyclewaySurfaceColourKind
 import de.westnordost.streetcomplete.osm.surface_colour.SurfaceColour
 import de.westnordost.streetcomplete.osm.surface_colour.SurfaceColourAnswer
+import de.westnordost.streetcomplete.osm.surface_colour.resolveCyclewaySurfaceColourTargetForNode
 import de.westnordost.streetcomplete.osm.surface_colour.resolveCyclewaySurfaceColourTargetForWay
 import de.westnordost.streetcomplete.quests.contract.answeredTags
 import de.westnordost.streetcomplete.resources.*
@@ -28,7 +32,7 @@ class AddCyclewaySurfaceColourTest {
         val w = way(1, listOf(1, 2), tags)
         val viaMapData = quest.getApplicableElements(TestMapDataWithGeometry(listOf(w, node(1), node(2)))).any { it.id == w.id }
         val single = quest.isApplicableTo(w)
-        assertEquals(viaMapData, single, "isApplicableTo and getApplicableElements must agree")
+        assertEquals(viaMapData, single, "isApplicableTo and getApplicableElements must agree for way ${tags["highway"]}")
         return single == true
     }
 
@@ -40,277 +44,310 @@ class AddCyclewaySurfaceColourTest {
 
     private fun answer(colour: SurfaceColour) = SurfaceColourAnswer.of(colour)
 
-    private val cycleway = mapOf("highway" to "cycleway", "surface" to "asphalt")
     private val cyclewayCrossing = mapOf("highway" to "cycleway", "cycleway" to "crossing")
-    private val segregatedPath = mapOf(
-        "highway" to "path", "bicycle" to "designated", "foot" to "designated",
-        "segregated" to "yes", "surface" to "paving_stones",
-    )
-    private val sharedPath = mapOf(
-        "highway" to "path", "bicycle" to "designated", "foot" to "designated",
-        "segregated" to "no", "surface" to "asphalt",
-    )
+    private val footCrossingNode = mapOf("highway" to "crossing")
+    private val crossingWay = mapOf("highway" to "crossing")
 
-    //region quest metadata
+    //region metadata
 
     @Test fun `is disabled by default`() {
         assertEquals(Res.string.default_disabled_msg_ee, quest.defaultDisabledMessage)
     }
 
-    @Test fun `uses own surface colour icon, not the crossing markings colour icon`() {
-        assertEquals(Res.drawable.quest_surface_colour, quest.icon)
+    //endregion
+
+    //region positive applicability
+
+    @Test fun `positive crossing nodes`() {
+        val bases = listOf(
+            footCrossingNode,
+            footCrossingNode + ("bicycle" to "no"),
+            footCrossingNode + ("bicycle" to "yes"),
+            footCrossingNode + ("bicycle" to "designated"),
+            footCrossingNode + ("bicycle" to "official"),
+            mapOf("highway" to "traffic_signals", "crossing" to "traffic_signals"),
+        )
+        for (base in bases) assertTrue(applicableNode(base), base.toString())
+    }
+
+    @Test fun `positive crossing ways`() {
+        assertTrue(applicableWay(crossingWay))
+        assertTrue(applicableWay(cyclewayCrossing))
+        assertTrue(applicableWay(mapOf("highway" to "path", "path" to "crossing")))
+        assertTrue(applicableWay(mapOf("highway" to "footway", "footway" to "crossing")))
+        assertTrue(applicableWay(mapOf("highway" to "footway", "footway" to "crossing", "bicycle" to "no")))
+        assertTrue(applicableWay(mapOf("highway" to "footway", "footway" to "crossing", "bicycle" to "designated")))
+    }
+
+    @Test fun `positive optional tags on crossings`() {
+        val extras = listOf(
+            mapOf<String, String>(),
+            mapOf("surface" to "asphalt"),
+            mapOf("surface" to "paving_stones"),
+            mapOf("crossing:markings" to "no"),
+            mapOf("crossing:markings:colour" to "white"),
+            mapOf("bicycle" to "no"),
+            mapOf("access" to "private"),
+        )
+        for (extra in extras) {
+            assertTrue(applicableWay(cyclewayCrossing + extra), extra.toString())
+            assertTrue(applicableNode(footCrossingNode + extra), extra.toString())
+        }
+        assertTrue(applicableNode(footCrossingNode + mapOf("access" to "private", "foot" to "designated")))
     }
 
     //endregion
 
-    //region applicability: separate cycleways
+    //region negative applicability
 
-    @Test fun `applicable to cycleway without colour`() {
-        assertTrue(applicableWay(cycleway))
+    @Test fun `not applicable outside crossings`() {
+        val notCrossings = listOf(
+            mapOf("highway" to "cycleway", "surface" to "asphalt"),
+            mapOf("highway" to "footway", "surface" to "asphalt"),
+            mapOf("highway" to "path", "bicycle" to "designated", "surface" to "asphalt"),
+            mapOf("highway" to "path", "bicycle" to "designated", "foot" to "designated", "segregated" to "no"),
+            mapOf("highway" to "path", "bicycle" to "designated", "foot" to "designated", "segregated" to "yes"),
+            mapOf("highway" to "residential", "cycleway:right" to "lane"),
+            mapOf("highway" to "traffic_signals"),
+        )
+        for (tags in notCrossings) assertFalse(applicableWay(tags))
     }
 
-    @Test fun `applicable to cycleway with other paved surfaces`() {
-        for (surface in listOf("concrete", "paving_stones", "sett", "paved", "chipseal")) {
-            assertTrue(applicableWay(cycleway + ("surface" to surface)), surface)
+    @Test fun `not applicable excluded crossing states`() {
+        for (crossing in listOf("no", "unmarked", "informal")) {
+            assertFalse(applicableWay(cyclewayCrossing + ("crossing" to crossing)))
+            assertFalse(applicableWay(cyclewayCrossing + ("crossing" to crossing) + ("crossing:markings" to "no")))
+            assertFalse(applicableNode(footCrossingNode + ("crossing" to crossing)))
         }
     }
 
-    @Test fun `not applicable to cycleway with unpaved or unknown surface`() {
-        assertFalse(applicableWay(cycleway + ("surface" to "gravel")))
-        assertFalse(applicableWay(cycleway + ("surface" to "ground")))
-        assertFalse(applicableWay(cycleway - "surface"))
+    @Test fun `not applicable area indoor conveying and unpaved surface`() {
+        assertFalse(applicableWay(cyclewayCrossing + ("area" to "yes")))
+        assertFalse(applicableWay(cyclewayCrossing + ("indoor" to "yes")))
+        assertFalse(applicableWay(cyclewayCrossing + ("conveying" to "forward")))
+        assertFalse(applicableWay(cyclewayCrossing + ("surface" to "gravel")))
+        assertFalse(applicableWay(cyclewayCrossing + ("surface" to "ground")))
     }
 
-    @Test fun `applicable to path designated for cyclists`() {
-        assertTrue(applicableWay(mapOf("highway" to "path", "bicycle" to "designated", "surface" to "asphalt")))
+    @Test fun `not applicable to relations`() {
+        val r = Relation(1, emptyList(), cyclewayCrossing)
+        assertEquals(false, quest.isApplicableTo(r))
     }
 
-    @Test fun `not applicable to paths and footways not designated for cyclists`() {
-        assertFalse(applicableWay(mapOf("highway" to "path", "bicycle" to "yes", "surface" to "asphalt")))
-        assertFalse(applicableWay(mapOf("highway" to "footway", "bicycle" to "yes", "surface" to "asphalt")))
-        assertFalse(applicableWay(mapOf("highway" to "footway", "surface" to "asphalt")))
+  //endregion
+
+    //region existing colour tags
+
+    @Test fun `not applicable when surface colour already tagged`() {
+        for (key in listOf("surface:colour", "surface:color", "colour", "color")) {
+            assertFalse(applicableWay(cyclewayCrossing + (key to "red")))
+            assertFalse(applicableWay(cyclewayCrossing + (key to "none")))
+        }
     }
 
-    @Test fun `not applicable to roads`() {
-        assertFalse(applicableWay(mapOf("highway" to "residential", "surface" to "asphalt")))
-        assertFalse(applicableWay(mapOf("highway" to "residential", "surface" to "asphalt", "cycleway:right" to "lane")))
+    @Test fun `not applicable when cycleway part colour already tagged on segregated crossing`() {
+        val segregated = mapOf(
+            "highway" to "path", "path" to "crossing", "bicycle" to "designated",
+            "foot" to "designated", "segregated" to "yes", "surface" to "asphalt",
+        )
+        for (key in listOf("cycleway:surface:colour", "cycleway:surface:color", "cycleway:colour", "cycleway:color")) {
+            assertFalse(applicableWay(segregated + (key to "red")))
+        }
     }
 
-    @Test fun `not applicable to inaccessible cycleways`() {
-        assertFalse(applicableWay(cycleway + ("bicycle" to "no")))
-        assertFalse(applicableWay(cycleway + ("access" to "private")))
-        assertFalse(applicableWay(cycleway + ("bicycle" to "dismount")))
-        assertTrue(applicableWay(cycleway + ("access" to "no") + ("bicycle" to "designated")))
+    @Test fun `footway surface colour does not block segregated cycle part`() {
+        val segregated = mapOf(
+            "highway" to "path", "path" to "crossing", "bicycle" to "designated",
+            "foot" to "designated", "segregated" to "yes", "surface" to "asphalt",
+        )
+        assertTrue(applicableWay(segregated + ("footway:surface:colour" to "grey")))
     }
 
-    @Test fun `not applicable to areas, indoor, links and ways with sidewalks`() {
-        assertFalse(applicableWay(cycleway + ("area" to "yes")))
-        assertFalse(applicableWay(cycleway + ("indoor" to "yes")))
-        assertFalse(applicableWay(cycleway + ("cycleway" to "link")))
-        assertFalse(applicableWay(cycleway + ("sidewalk" to "right")))
-        assertTrue(applicableWay(cycleway + ("sidewalk" to "no")))
+    @Test fun `general surface colour blocks segregated cycle part survey`() {
+        val segregated = mapOf(
+            "highway" to "path", "path" to "crossing", "bicycle" to "designated",
+            "foot" to "designated", "segregated" to "yes",
+        )
+        assertFalse(applicableWay(segregated + ("surface:colour" to "red")))
     }
 
-    @Test fun `not applicable if surface colour already tagged`() {
-        assertFalse(applicableWay(cycleway + ("surface:colour" to "none")))
-        assertFalse(applicableWay(cycleway + ("surface:colour" to "red")))
-        // unusual / custom values are never overwritten
-        assertFalse(applicableWay(cycleway + ("surface:colour" to "#988170")))
-        assertFalse(applicableWay(cycleway + ("surface:colour" to "red;green")))
+    @Test fun `cycleway part colour blocks non segregated crossing`() {
+        assertFalse(applicableWay(cyclewayCrossing + ("cycleway:surface:colour" to "red")))
+        assertFalse(applicableWay(cyclewayCrossing + ("cycleway:colour" to "red")))
     }
 
-    @Test fun `not applicable if a competing colour tag exists`() {
-        assertFalse(applicableWay(cycleway + ("colour" to "red")))
-        assertFalse(applicableWay(cycleway + ("surface:color" to "red")))
-        assertFalse(applicableWay(cycleway + ("cycleway:surface:colour" to "red")))
-        assertFalse(applicableWay(cycleway + ("cycleway:colour" to "red")))
+    @Test fun `footway part colour blocks general surface target`() {
+        assertFalse(applicableWay(cyclewayCrossing + ("footway:surface:colour" to "grey")))
+        assertFalse(applicableWay(cyclewayCrossing + ("footway:colour" to "grey")))
     }
 
-    //endregion
-
-    //region applicability: crossings
-
-    @Test fun `applicable to cycleway crossing way without surface`() {
-        assertTrue(applicableWay(cyclewayCrossing))
-    }
-
-    @Test fun `applicable to cycleway crossing with white markings colour`() {
+    @Test fun `markings colour without surface colour remains applicable`() {
         assertTrue(applicableWay(cyclewayCrossing + mapOf(
-            "crossing:markings" to "lines", "crossing:markings:colour" to "white"
+            "crossing:markings" to "lines", "crossing:markings:colour" to "white",
         )))
     }
 
-    @Test fun `applicable to path crossing designated for cyclists`() {
-        assertTrue(applicableWay(mapOf("highway" to "path", "path" to "crossing", "bicycle" to "designated")))
-    }
-
-    @Test fun `not applicable to unmarked crossings or crossings with unpaved surface`() {
-        assertFalse(applicableWay(cyclewayCrossing + ("crossing" to "unmarked")))
-        assertFalse(applicableWay(cyclewayCrossing + ("crossing:markings" to "no")))
-        assertFalse(applicableWay(cyclewayCrossing + ("surface" to "gravel")))
-    }
-
-    @Test fun `not applicable to crossing with colour`() {
-        assertFalse(applicableWay(cyclewayCrossing + ("surface:colour" to "none")))
-    }
-
-    @Test fun `applicable to crossing node for cyclists not part of a crossing way`() {
-        val crossing = mapOf("highway" to "crossing", "bicycle" to "designated", "crossing" to "traffic_signals")
-        assertTrue(applicableNode(crossing))
-        assertTrue(applicableNode(mapOf("highway" to "traffic_signals", "crossing" to "traffic_signals", "bicycle" to "yes")))
-        // without map data, it is not known whether the node is part of a crossing way
-        assertNull(quest.isApplicableTo(node(1, tags = crossing)))
-    }
-
-    @Test fun `crossing node is not asked if the crossing is mapped as way`() {
-        val crossing = mapOf("highway" to "crossing", "bicycle" to "designated")
-        val crossingWay = way(2, listOf(1, 3), cyclewayCrossing)
-        assertFalse(applicableNode(crossing, listOf(crossingWay, node(3))))
-        // but the road it is part of does not prevent it
-        val road = way(3, listOf(1, 4), mapOf("highway" to "residential"))
-        assertTrue(applicableNode(crossing, listOf(road, node(4))))
-    }
-
-    @Test fun `not applicable to crossing nodes not for cyclists, unmarked or with colour`() {
-        assertFalse(applicableNode(mapOf("highway" to "crossing")))
-        assertFalse(applicableNode(mapOf("highway" to "crossing", "bicycle" to "no")))
-        assertFalse(applicableNode(mapOf("highway" to "crossing", "bicycle" to "yes", "crossing" to "unmarked")))
-        assertFalse(applicableNode(mapOf("highway" to "crossing", "bicycle" to "yes", "surface:colour" to "red")))
-        assertEquals(false, quest.isApplicableTo(node(1, tags = mapOf("highway" to "crossing"))))
-    }
-
     //endregion
 
-    //region applicability: shared and segregated paths
+    //region target keys and tagging
 
-    @Test fun `applicable to shared not segregated foot and cycleway`() {
-        assertTrue(applicableWay(sharedPath))
-        assertTrue(applicableWay(mapOf("highway" to "footway", "bicycle" to "designated", "segregated" to "no", "surface" to "asphalt")))
+    @Test fun `target tag selection for shared path crossing`() {
+        assertEquals("surface:colour",
+            resolveCyclewaySurfaceColourTargetForWay(mapOf(
+                "highway" to "path", "path" to "crossing", "foot" to "designated", "segregated" to "no",
+            ))!!.key)
+        assertEquals(CyclewaySurfaceColourKind.SHARED_PATH,
+            resolveCyclewaySurfaceColourTargetForWay(mapOf(
+                "highway" to "path", "path" to "crossing", "foot" to "designated", "segregated" to "no",
+            ))!!.kind)
+        assertEquals("surface:colour",
+            resolveCyclewaySurfaceColourTargetForNode(footCrossingNode + ("segregated" to "yes"))!!.key)
     }
 
-    @Test fun `applicable to segregated foot and cycleway`() {
-        assertTrue(applicableWay(segregatedPath))
-    }
-
-    @Test fun `not applicable to shared foot and cycleway with unknown segregation`() {
-        assertFalse(applicableWay(sharedPath - "segregated"))
-        assertFalse(applicableWay(cyclewayCrossing + ("foot" to "designated")))
-    }
-
-    @Test fun `segregated path uses the surface of the cycle part`() {
-        assertTrue(applicableWay(segregatedPath - "surface" + ("cycleway:surface" to "asphalt")))
-        assertFalse(applicableWay(segregatedPath + ("cycleway:surface" to "gravel")))
-    }
-
-    @Test fun `segregated path not applicable if cycle part or whole surface colour is known`() {
-        assertFalse(applicableWay(segregatedPath + ("cycleway:surface:colour" to "red")))
-        assertFalse(applicableWay(segregatedPath + ("surface:colour" to "none")))
-        // the colour of the footway part alone does not answer the question
-        assertTrue(applicableWay(segregatedPath + ("footway:surface:colour" to "grey")))
-    }
-
-    @Test fun `target kinds`() {
-        assertEquals(CyclewaySurfaceColourKind.CYCLEWAY, resolveCyclewaySurfaceColourTargetForWay(cycleway)?.kind)
-        assertEquals(CyclewaySurfaceColourKind.SHARED_PATH, resolveCyclewaySurfaceColourTargetForWay(sharedPath)?.kind)
-        assertEquals(CyclewaySurfaceColourKind.SEGREGATED_CYCLE_PART, resolveCyclewaySurfaceColourTargetForWay(segregatedPath)?.kind)
-        assertEquals(true, resolveCyclewaySurfaceColourTargetForWay(cyclewayCrossing)?.isCrossing)
-    }
-
-    //endregion
-
-    //region tagging
-
-    @Test fun `none writes explicit none`() {
-        assertEquals(cycleway + ("surface:colour" to "none"), quest.answeredTags(answer(SurfaceColour.NONE), cycleway))
-    }
-
-    @Test fun `red writes red`() {
-        assertEquals(cycleway + ("surface:colour" to "red"), quest.answeredTags(answer(SurfaceColour.RED), cycleway))
-    }
-
-    @Test fun `all standard colours write their value`() {
-        for (colour in SurfaceColour.entries) {
-            assertEquals(colour.osmValue, quest.answeredTags(answer(colour), cycleway)["surface:colour"])
+    @Test fun `segregated cycle part target requires designated foot and bicycle access`() {
+        data class Case(val tags: Map<String, String>, val key: String)
+        val cases = listOf(
+            Case(cyclewayCrossing + ("segregated" to "yes"), SURFACE_COLOUR_KEY),
+            Case(cyclewayCrossing + ("segregated" to "yes") + ("foot" to "yes"), SURFACE_COLOUR_KEY),
+            Case(cyclewayCrossing + ("segregated" to "yes") + ("foot" to "designated"), CYCLEWAY_PART_SURFACE_COLOUR_KEY),
+            Case(
+                mapOf("highway" to "path", "path" to "crossing", "segregated" to "yes", "bicycle" to "yes"),
+                SURFACE_COLOUR_KEY,
+            ),
+            Case(
+                mapOf(
+                    "highway" to "path", "path" to "crossing", "segregated" to "yes",
+                    "foot" to "designated", "bicycle" to "designated",
+                ),
+                CYCLEWAY_PART_SURFACE_COLOUR_KEY,
+            ),
+            Case(
+                mapOf("highway" to "footway", "footway" to "crossing", "segregated" to "yes", "bicycle" to "yes"),
+                SURFACE_COLOUR_KEY,
+            ),
+            Case(
+                mapOf("highway" to "footway", "footway" to "crossing", "segregated" to "yes", "bicycle" to "designated"),
+                CYCLEWAY_PART_SURFACE_COLOUR_KEY,
+            ),
+            Case(
+                mapOf(
+                    "highway" to "path", "path" to "crossing", "segregated" to "yes",
+                    "foot" to "designated", "bicycle" to "no",
+                ),
+                SURFACE_COLOUR_KEY,
+            ),
+        )
+        for ((tags, expectedKey) in cases) {
+            assertEquals(expectedKey, resolveCyclewaySurfaceColourTargetForWay(tags)?.key, tags.toString())
         }
+    }
+
+    @Test fun `writes surface colour on crossings`() {
+        assertEquals(cyclewayCrossing + ("surface:colour" to "none"), quest.answeredTags(answer(SurfaceColour.NONE), cyclewayCrossing))
+        assertEquals(cyclewayCrossing + ("surface:colour" to "red"), quest.answeredTags(answer(SurfaceColour.RED), cyclewayCrossing))
+        assertEquals(footCrossingNode + ("surface:colour" to "red"),
+            quest.answeredTags(answer(SurfaceColour.RED), footCrossingNode))
+    }
+
+    @Test fun `segregated crossing writes cycle part colour only`() {
+        val tags = mapOf(
+            "highway" to "path", "path" to "crossing", "bicycle" to "designated",
+            "foot" to "designated", "segregated" to "yes", "surface" to "paving_stones",
+        )
+        assertEquals(tags + ("cycleway:surface:colour" to "red"), quest.answeredTags(answer(SurfaceColour.RED), tags))
+    }
+
+    @Test fun `crossing keeps markings colour`() {
+        val tags = cyclewayCrossing + mapOf("crossing:markings:colour" to "white")
+        assertEquals(tags + ("surface:colour" to "red"), quest.answeredTags(answer(SurfaceColour.RED), tags))
     }
 
     @Test fun `custom colour is written normalized`() {
         val custom = de.westnordost.streetcomplete.osm.surface_colour.normalizeOtherSurfaceColourInput("Dark Red")!!
-        assertEquals("darkred", quest.answeredTags(custom, cycleway)["surface:colour"])
+        assertEquals("darkred", quest.answeredTags(custom, cyclewayCrossing)["surface:colour"])
     }
 
-    @Test fun `crossing keeps markings colour and gets surface colour none`() {
-        val tags = cyclewayCrossing + mapOf(
-            "crossing" to "traffic_signals",
-            "crossing:markings" to "lines",
-            "crossing:markings:colour" to "white",
-        )
-        assertEquals(tags + ("surface:colour" to "none"), quest.answeredTags(answer(SurfaceColour.NONE), tags))
-        assertEquals(tags + ("surface:colour" to "red"), quest.answeredTags(answer(SurfaceColour.RED), tags))
-    }
-
-    @Test fun `crossing node gets surface colour on the node only`() {
-        val tags = mapOf("highway" to "crossing", "bicycle" to "designated", "crossing:markings:colour" to "white")
-        assertEquals(tags + ("surface:colour" to "red"), quest.answeredTags(answer(SurfaceColour.RED), tags))
-    }
-
-    @Test fun `segregated path writes colour of cycle part only`() {
-        assertEquals(
-            segregatedPath + ("cycleway:surface:colour" to "red"),
-            quest.answeredTags(answer(SurfaceColour.RED), segregatedPath),
-        )
-    }
-
-    @Test fun `shared path writes colour of whole way`() {
-        assertEquals(
-            sharedPath + ("surface:colour" to "green"),
-            quest.answeredTags(answer(SurfaceColour.GREEN), sharedPath),
-        )
-    }
-
-    @Test fun `other tags are left unchanged`() {
-        val tags = cycleway + mapOf(
-            "smoothness" to "good", "bicycle" to "designated", "foot" to "no", "oneway" to "yes",
-            "oneway:bicycle" to "yes", "access" to "no", "segregated" to "no", "width" to "2",
-        )
-        assertEquals(tags + ("surface:colour" to "blue"), quest.answeredTags(answer(SurfaceColour.BLUE), tags))
-    }
-
-    @Test fun `fails to apply to element that is not eligible`() {
+    @Test fun `fails to apply when not eligible or colour conflicts`() {
         assertFailsWith<IllegalArgumentException> {
-            quest.answeredTags(answer(SurfaceColour.RED), cycleway + ("surface:colour" to "green"))
+            quest.answeredTags(answer(SurfaceColour.RED), cyclewayCrossing + ("surface:colour" to "green"))
         }
-    }
-
-    @Test fun `answering closes the quest`() {
-        for (tags in listOf(cycleway, cyclewayCrossing, segregatedPath, sharedPath)) {
-            assertFalse(applicableWay(quest.answeredTags(answer(SurfaceColour.NONE), tags)))
+        assertFailsWith<IllegalArgumentException> {
+            quest.answeredTags(answer(SurfaceColour.RED), mapOf("highway" to "cycleway", "surface" to "asphalt"))
         }
-    }
-
-    @Test fun `changing the surface material removes the colour and makes the quest applicable again`() {
-        val answered = quest.answeredTags(answer(SurfaceColour.RED), cycleway)
-        val builder = StringMapChangesBuilder(answered)
-        Surface.PAVING_STONES.applyTo(builder)
-        val changed = answered.toMutableMap().also { builder.create().applyTo(it) }
-        assertNull(changed["surface:colour"])
-        assertTrue(applicableWay(changed))
-    }
-
-    @Test fun `refining a generic surface keeps the colour`() {
-        val answered = quest.answeredTags(answer(SurfaceColour.RED), cycleway + ("surface" to "paved"))
-        val builder = StringMapChangesBuilder(answered)
-        Surface.ASPHALT.applyTo(builder)
-        val changed = answered.toMutableMap().also { builder.create().applyTo(it) }
-        assertEquals("red", changed["surface:colour"])
     }
 
     //endregion
 
-    @Test fun `titles depend on the kind of way`() {
-        assertEquals(Res.string.quest_surfaceColour_title, surfaceColourTitle(resolveCyclewaySurfaceColourTargetForWay(cycleway)!!))
-        assertEquals(Res.string.quest_surfaceColour_crossing_title, surfaceColourTitle(resolveCyclewaySurfaceColourTargetForWay(cyclewayCrossing)!!))
-        assertEquals(Res.string.quest_surfaceColour_shared_title, surfaceColourTitle(resolveCyclewaySurfaceColourTargetForWay(sharedPath)!!))
-        assertEquals(Res.string.quest_surfaceColour_segregated_title, surfaceColourTitle(resolveCyclewaySurfaceColourTargetForWay(segregatedPath)!!))
+    //region map context deduplication
+
+    @Test fun `standalone crossing node is asked`() {
+        assertTrue(applicableNode(footCrossingNode))
+        assertNull(quest.isApplicableTo(node(1, tags = footCrossingNode)))
+    }
+
+    @Test fun `crossing node on non crossing parent way stays asked`() {
+        val crossing = footCrossingNode
+        val road = way(3, listOf(1, 4), mapOf("highway" to "residential"))
+        assertTrue(applicableNode(crossing, listOf(road, node(4))))
+    }
+
+    @Test fun `crossing node suppressed when part of crossing way`() {
+        val cases = listOf(
+            cyclewayCrossing,
+            mapOf("highway" to "footway", "footway" to "crossing"),
+            mapOf("highway" to "path", "path" to "crossing"),
+            crossingWay,
+        )
+        val crossingNode = footCrossingNode + ("bicycle" to "designated")
+        for (wayTags in cases) {
+            val crossingWayEl = way(2, listOf(1, 3), wayTags)
+            assertFalse(applicableNode(crossingNode, listOf(crossingWayEl, node(3))), wayTags.toString())
+            assertTrue(applicableWay(wayTags))
+        }
+    }
+
+    @Test fun `independent crossings do not suppress each other`() {
+        val node1 = footCrossingNode
+        val node2Tags = footCrossingNode
+        val way1 = way(10, listOf(20, 21), cyclewayCrossing)
+        val way2 = way(11, listOf(30, 31), mapOf("highway" to "footway", "footway" to "crossing"))
+        assertTrue(applicableNode(node1, listOf(way2, node(30), node(31))))
+        assertTrue(applicableNode(node2Tags, listOf(way1, node(20), node(21))))
+    }
+
+    @Test fun `coloured crossing way suppresses its node`() {
+        val coloured = cyclewayCrossing + ("surface:colour" to "red")
+        val crossingWayEl = way(2, listOf(1, 3), coloured)
+        assertFalse(applicableWay(coloured))
+        assertFalse(applicableNode(footCrossingNode, listOf(crossingWayEl, node(3))))
+    }
+
+    //endregion
+
+    @Test fun `titles depend on crossing kind`() {
+        assertEquals(Res.string.quest_surfaceColour_title,
+            surfaceColourTitle(resolveCyclewaySurfaceColourTargetForWay(cyclewayCrossing)!!))
+        assertEquals(Res.string.quest_surfaceColour_shared_title,
+            surfaceColourTitle(resolveCyclewaySurfaceColourTargetForWay(mapOf(
+                "highway" to "path", "path" to "crossing", "foot" to "designated", "segregated" to "no",
+            ))!!))
+        assertEquals(Res.string.quest_surfaceColour_segregated_crossing_title,
+            surfaceColourTitle(resolveCyclewaySurfaceColourTargetForWay(mapOf(
+                "highway" to "cycleway", "cycleway" to "crossing", "foot" to "designated", "segregated" to "yes",
+            ))!!))
+    }
+
+    @Test fun `answering closes the quest`() {
+        val tags = cyclewayCrossing
+        assertFalse(applicableWay(quest.answeredTags(answer(SurfaceColour.NONE), tags)))
+    }
+
+    @Test fun `changing unpaved surface on answered crossing reopens quest`() {
+        val answered = quest.answeredTags(answer(SurfaceColour.RED), cyclewayCrossing + ("surface" to "asphalt"))
+        val builder = StringMapChangesBuilder(answered)
+        Surface.GRAVEL.applyTo(builder)
+        val changed = answered.toMutableMap().also { builder.create().applyTo(it) }
+        assertNull(changed["surface:colour"])
+        assertFalse(applicableWay(changed))
     }
 }

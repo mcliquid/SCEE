@@ -1,6 +1,13 @@
 package de.westnordost.streetcomplete.quests.surface_colour
 
+import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.ContentAlpha
@@ -8,13 +15,18 @@ import androidx.compose.material.LocalContentAlpha
 import androidx.compose.material.LocalTextStyle
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import de.westnordost.streetcomplete.data.osm.geometry.ElementGeometry
+import de.westnordost.streetcomplete.data.osm.mapdata.Element
+import de.westnordost.streetcomplete.data.osm.osmquests.Action
+import de.westnordost.streetcomplete.data.osm.osmquests.OsmQuest
+import de.westnordost.streetcomplete.data.osm.osmquests.OsmQuestSource
+import de.westnordost.streetcomplete.osm.surface_colour.resolveCyclewaySurfaceColourTarget
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+import org.koin.compose.koinInject
 import androidx.compose.ui.unit.dp
 import com.cheonjaeung.compose.grid.SimpleGridCells
 import de.westnordost.streetcomplete.data.osm.osmquests.Answer
@@ -33,6 +45,47 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Number of colour items per row: `none` + three colours in the first row */
 internal const val SURFACE_COLOURS_PER_ROW = 4
+
+@Composable
+fun AddCyclewaySurfaceColourQuestForm(
+    on: (QuestAction<SurfaceColourAnswer>) -> Unit,
+    element: Element,
+    geometry: ElementGeometry,
+) {
+    val quests: OsmQuestSource = koinInject()
+    var target by remember(element.id, element.type, element.timestampEdited) {
+        mutableStateOf<CyclewaySurfaceColourTarget?>(null)
+    }
+    var loading by remember(element.id, element.type, element.timestampEdited) { mutableStateOf(true) }
+    var dismissed by remember(element.id, element.type, element.timestampEdited) { mutableStateOf(false) }
+    LaunchedEffect(element.id, element.type, element.timestampEdited) {
+        val resolved = withContext(Dispatchers.IO) {
+            val probe = OsmQuest(AddCyclewaySurfaceColour(), element.type, element.id, geometry)
+            if (quests.getValidated(probe) == null) {
+                null
+            } else {
+                resolveCyclewaySurfaceColourTarget(element.tags)
+            }
+        }
+        loading = false
+        if (resolved == null) {
+            if (!dismissed) {
+                dismissed = true
+                on(Action.Dismiss)
+            }
+        } else {
+            target = resolved
+        }
+    }
+    val selected = target
+    if (selected == null) {
+        QuestForm(on = on, isComplete = false, onClickOk = {}) {
+            if (loading) CircularProgressIndicator()
+        }
+    } else {
+        AddCyclewaySurfaceColourForm(on, selected)
+    }
+}
 
 @Composable
 fun AddCyclewaySurfaceColourForm(
@@ -99,13 +152,7 @@ internal fun SurfaceColourSelect(
 }
 
 internal fun surfaceColourTitle(target: CyclewaySurfaceColourTarget): StringResource = when (target.kind) {
-    CyclewaySurfaceColourKind.SEGREGATED_CYCLE_PART ->
-        if (target.isCrossing) Res.string.quest_surfaceColour_segregated_crossing_title
-        else Res.string.quest_surfaceColour_segregated_title
-    CyclewaySurfaceColourKind.SHARED_PATH ->
-        if (target.isCrossing) Res.string.quest_surfaceColour_crossing_title
-        else Res.string.quest_surfaceColour_shared_title
-    CyclewaySurfaceColourKind.CYCLEWAY ->
-        if (target.isCrossing) Res.string.quest_surfaceColour_crossing_title
-        else Res.string.quest_surfaceColour_title
+    CyclewaySurfaceColourKind.SEGREGATED_CYCLE_PART -> Res.string.quest_surfaceColour_segregated_crossing_title
+    CyclewaySurfaceColourKind.SHARED_PATH -> Res.string.quest_surfaceColour_shared_title
+    CyclewaySurfaceColourKind.CYCLEWAY -> Res.string.quest_surfaceColour_title
 }

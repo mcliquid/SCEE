@@ -29,6 +29,9 @@ import de.westnordost.streetcomplete.util.countryboundaries.AllCountries
 import de.westnordost.streetcomplete.data.quest.OsmQuestKey
 import de.westnordost.streetcomplete.data.quest.QuestType
 import de.westnordost.streetcomplete.data.quest.QuestTypeRegistry
+import de.westnordost.streetcomplete.data.preferences.Preferences
+import de.westnordost.streetcomplete.osm.surface_colour.resolveCyclewaySurfaceColourTarget
+import de.westnordost.streetcomplete.quests.surface_colour.AddCyclewaySurfaceColour
 import de.westnordost.streetcomplete.quests.waterway_crossing.AddWaterwayCrossing
 import de.westnordost.streetcomplete.util.Listeners
 import de.westnordost.streetcomplete.util.countryboundaries.CountryBoundaries
@@ -507,15 +510,71 @@ class OsmQuestController(
     }
 
     override fun getValidated(quest: OsmQuest): OsmQuest? {
-        if (quest.type !is AddWaterwayCrossing) return get(quest.key)
-        if (resolveWaterwayCrossing(quest.elementId, quest.position) != null) return quest
-        Log.i(TAG, "Discard stale waterway crossing ${quest.key} at ${quest.position}")
-        lock.withLock {
-            lastCrossingQuery = null
-            clearCrossingResolveCache()
+        when (val questType = quest.type) {
+            is AddWaterwayCrossing -> {
+                if (resolveWaterwayCrossing(quest.elementId, quest.position) != null) return quest
+                Log.i(TAG, "Discard stale waterway crossing ${quest.key} at ${quest.position}")
+                lock.withLock {
+                    lastCrossingQuery = null
+                    clearCrossingResolveCache()
+                }
+                delete(quest.key)
+                return null
+            }
+            is AddCyclewaySurfaceColour -> {
+                if (isCyclewaySurfaceColourQuestStillApplicable(questType, quest)) return quest
+                Log.i(TAG, "Discard stale cycleway surface colour ${quest.key}")
+                delete(quest.key)
+                return null
+            }
+            else -> return get(quest.key)
         }
-        delete(quest.key) // Removes persisted entry and notifies visible/pin caches, even for dynamic quests.
-        return null
+    }
+
+    /** Re-evaluates [AddCyclewaySurfaceColour] for all downloaded tiles using local map data only. */
+    internal fun migrateAddCyclewaySurfaceColourQuestLogic() {
+        val type = allQuestTypes.filterIsInstance<AddCyclewaySurfaceColour>().singleOrNull() ?: return
+        val tiles = downloadedTiles ?: return
+        val zoom = ApplicationConstants.DOWNLOAD_TILE_ZOOM
+        if (prefs.getBoolean(Prefs.DYNAMIC_QUEST_CREATION, false)) {
+            lock.withLock {
+                for (tile in tiles.getAll(0L)) {
+                    val obsolete = db.getAllInBBox(tile.asBoundingBox(zoom), listOf(type.name)).map { it.key }
+                    if (obsolete.isNotEmpty()) db.deleteAll(obsolete)
+                }
+            }
+            return
+        }
+        for (tile in tiles.getAll(0L)) {
+            refreshCountryRestrictedQuests(tile.asBoundingBox(zoom), listOf(type))
+        }
+    }
+
+    private fun isCyclewaySurfaceColourQuestStillApplicable(
+        questType: AddCyclewaySurfaceColour,
+        quest: OsmQuest,
+    ): Boolean {
+        val element = mapDataSource.get(quest.elementType, quest.elementId) ?: return false
+        val geometry = mapDataSource.getGeometry(quest.elementType, quest.elementId) ?: return false
+        if (!mayCreateQuest(questType, geometry, null, isCountryOverrideActive())) return false
+
+        when (val applies = questType.isApplicableTo(element)) {
+            false -> return false
+            true -> return resolveCyclewaySurfaceColourTarget(element.tags) != null
+            null -> {
+                val mapData = mapDataSource.getMapDataWithGeometry(
+                    geometry.bounds.enlargedBy(ApplicationConstants.QUEST_FILTER_PADDING),
+                )
+                val enriched = if (mapData is MutableMapDataWithGeometry) {
+                    mapData.apply { put(element, geometry) }
+                } else {
+                    MutableMapDataWithGeometry(mapData).apply { put(element, geometry) }
+                }
+                val inCandidates = questType.getApplicableElements(enriched)
+                    .any { it.type == element.type && it.id == element.id }
+                return inCandidates && resolveCyclewaySurfaceColourTarget(element.tags) != null
+            }
+        }
     }
 
     override fun resolveWaterwayCrossing(roadId: Long, position: LatLon): WaterwayCrossing? {
@@ -825,9 +884,33 @@ class OsmQuestController(
 
     companion object {
         private const val TAG = "OsmQuestController"
+        /** Bump when persisted [AddCyclewaySurfaceColour] pins must be recomputed from local map data. */
+        const val ADD_CYCLEWAY_SURFACE_COLOUR_QUEST_LOGIC_REVISION = 1
         private var instance: OsmQuestController? = null
         fun reloadQuestTypes() = instance?.reloadQuestTypes()
         fun refreshCountryRestrictedQuests() = instance?.refreshCountryRestrictedQuests()
+
+        /** Runs [migrateAddCyclewaySurfaceColourQuestLogic] once per [ADD_CYCLEWAY_SURFACE_COLOUR_QUEST_LOGIC_REVISION]. */
+        fun migrateAddCyclewaySurfaceColourQuestLogicIfNeeded(prefs: Preferences) {
+            val ctrl = instance ?: return
+            if (prefs.getInt(Prefs.ADD_CYCLEWAY_SURFACE_COLOUR_QUEST_LOGIC_REVISION, 0) >=
+                ADD_CYCLEWAY_SURFACE_COLOUR_QUEST_LOGIC_REVISION
+            ) {
+                return
+            }
+            ctrl.scope.launch(Dispatchers.IO) {
+                try {
+                    ctrl.migrateAddCyclewaySurfaceColourQuestLogic()
+                    prefs.putInt(
+                        Prefs.ADD_CYCLEWAY_SURFACE_COLOUR_QUEST_LOGIC_REVISION,
+                        ADD_CYCLEWAY_SURFACE_COLOUR_QUEST_LOGIC_REVISION,
+                    )
+                    ctrl.onInvalidated()
+                } catch (failure: Exception) {
+                    Log.e(TAG, "AddCyclewaySurfaceColour quest logic migration failed; will retry on next start", failure)
+                }
+            }
+        }
     }
 }
 

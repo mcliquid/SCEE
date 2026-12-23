@@ -3,143 +3,143 @@ package de.westnordost.streetcomplete.osm.surface_colour
 import de.westnordost.streetcomplete.osm.Tags
 import de.westnordost.streetcomplete.osm.surface.PAVED_SURFACES
 
-/** Which part of a separately mapped cycleway (or bicycle crossing) the surface colour question is about. */
+/** Which part of a crossing the surface colour question is about. */
 enum class CyclewaySurfaceColourKind {
-    /** Cycleway (or path designated for cyclists) not shared with designated pedestrian traffic */
+    /** Entire crossing surface (foot, cycle, or undivided) */
     CYCLEWAY,
-    /** Shared foot- and cycleway with one common, not segregated traffic area (`segregated=no`) */
+    /** Shared foot- and cycle crossing with one common area (`segregated=no`) */
     SHARED_PATH,
-    /** Only the cycle part of a foot- and cycleway segregated on the same way (`segregated=yes`) */
+    /** Cycle part of a segregated foot- and cycle crossing (`segregated=yes`) */
     SEGREGATED_CYCLE_PART,
 }
 
-/** Where the answer of the surface colour quest for a separately mapped cycleway or crossing goes. */
+/** Where the answer of the crossing surface colour quest goes. */
 data class CyclewaySurfaceColourTarget(
     val key: String,
     val kind: CyclewaySurfaceColourKind,
-    val isCrossing: Boolean,
+    val isCrossing: Boolean = true,
 )
 
 const val SURFACE_COLOUR_KEY = "surface:colour"
 const val CYCLEWAY_PART_SURFACE_COLOUR_KEY = "cycleway:surface:colour"
 
-/** If any of these keys is set, the colour of the (cycle part of the) surface is already
- *  answered or tagged in a competing way. Such values are never overwritten. */
-private val ANSWERED_KEYS = getSurfaceColourKeys() + getSurfaceColourKeys("cycleway:")
-
-private val NO_SIDEWALK_VALUES = setOf("no", "none", "separate")
-private val SIDEWALK_KEYS = listOf("sidewalk", "sidewalk:left", "sidewalk:right", "sidewalk:both")
 private val NO_CROSSING_VALUES = setOf("no", "unmarked", "informal")
 private val DESIGNATED = setOf("designated", "official")
-private val NOT_BICYCLE_ACCESSIBLE = setOf("no", "private", "dismount")
-private val NOT_ACCESSIBLE = setOf("no", "private")
+private val CONTRADICTS_FOOT_ACCESS = setOf("no", "private")
+private val CONTRADICTS_BICYCLE_ACCESS = setOf("no", "private", "dismount")
 
-/** Resolves the surface colour target of a separately mapped cycleway, shared or segregated foot-
- *  and cycleway or bicycle crossing *way*. Returns null if the way is not eligible or the colour is
- *  already tagged (in any way). */
+/** Any of these on the element blocks the quest, regardless of the resolved target key. */
+private val GLOBAL_COLOUR_BLOCKING_KEYS = getSurfaceColourKeys() + getSurfaceColourKeys("cycleway:")
+
 fun resolveCyclewaySurfaceColourTargetForWay(tags: Map<String, String>): CyclewaySurfaceColourTarget? =
-    resolveForWay(tags)?.takeIf { !hasSurfaceColour(tags) }
+    resolveCrossing(tags, forWay = true)?.takeIf { !hasSurfaceColour(tags, it.key) }
 
-private fun resolveForWay(tags: Map<String, String>): CyclewaySurfaceColourTarget? {
-    if (!isEligibleArea(tags)) return null
-    val highway = tags["highway"] ?: return null
-    val bicycle = tags["bicycle"]
-    val isForCyclists = when (highway) {
-        "cycleway" -> true
-        "path", "footway" -> bicycle in DESIGNATED
+fun resolveCyclewaySurfaceColourTargetForNode(tags: Map<String, String>): CyclewaySurfaceColourTarget? =
+    resolveCrossing(tags, forWay = false)?.takeIf { !hasSurfaceColour(tags, it.key) }
+
+/** Whether [tags] describe a crossing mapped as a way (nodes of such ways suppress the node quest). */
+fun isCrossingWay(tags: Map<String, String>): Boolean {
+    if (!isEligibleArea(tags)) return false
+    if (tags["highway"] == "crossing") return true
+    return matchesCrossingWaySubtype(tags)
+}
+
+private fun matchesCrossingSubtype(tags: Map<String, String>, forWay: Boolean): Boolean {
+    val highway = tags["highway"] ?: return false
+    return when {
+        highway == "crossing" -> true
+        !forWay && highway == "traffic_signals" && tags["crossing"] == "traffic_signals" -> true
+        forWay && matchesCrossingWaySubtype(tags) -> true
         else -> false
     }
-    if (!isForCyclists) return null
-    if (!isBicycleAccessible(tags)) return null
-    // links between the cycleway network and roads are no traffic areas of their own
-    if (tags[highway] == "link") return null
-    // a sidewalk mapped on the same way would make it unclear which area is meant
-    if (SIDEWALK_KEYS.any { key -> tags[key]?.let { it !in NO_SIDEWALK_VALUES } == true }) return null
-
-    val isCrossing = tags[highway] == "crossing"
-    if (isCrossing && isUnmarkedCrossing(tags)) return null
-
-    val isSharedWithPedestrians = highway == "footway" || tags["foot"] in DESIGNATED
-    val kind = when (tags["segregated"]) {
-        "yes" -> CyclewaySurfaceColourKind.SEGREGATED_CYCLE_PART
-        "no" -> if (isSharedWithPedestrians) CyclewaySurfaceColourKind.SHARED_PATH else CyclewaySurfaceColourKind.CYCLEWAY
-        // shared but unknown whether segregated: unclear whether a colouring covers the whole way
-        else -> if (isSharedWithPedestrians) return null else CyclewaySurfaceColourKind.CYCLEWAY
-    }
-    val surface = when (kind) {
-        CyclewaySurfaceColourKind.SEGREGATED_CYCLE_PART -> tags["cycleway:surface"] ?: tags["surface"]
-        else -> tags["surface"]
-    }
-    if (!isSurfaceEligible(surface, isCrossing)) return null
-
-    val key = when (kind) {
-        CyclewaySurfaceColourKind.SEGREGATED_CYCLE_PART -> CYCLEWAY_PART_SURFACE_COLOUR_KEY
-        else -> SURFACE_COLOUR_KEY
-    }
-    return CyclewaySurfaceColourTarget(key, kind, isCrossing)
 }
 
-/** Resolves the surface colour target of a crossing *node* usable by cyclists. Whether the node is
- *  also part of a crossing way (in which case the way should be asked instead) needs to be checked
- *  separately, see [isCrossingWay]. */
-fun resolveCyclewaySurfaceColourTargetForNode(tags: Map<String, String>): CyclewaySurfaceColourTarget? =
-    resolveForNode(tags)?.takeIf { !hasSurfaceColour(tags) }
-
-private fun resolveForNode(tags: Map<String, String>): CyclewaySurfaceColourTarget? {
-    val highway = tags["highway"]
-    val isCrossingNode = highway == "crossing" ||
-        (highway == "traffic_signals" && tags["crossing"] == "traffic_signals")
-    if (!isCrossingNode) return null
-    if (tags["bicycle"] !in setOf("yes", "designated", "official")) return null
-    if (isUnmarkedCrossing(tags)) return null
-    if (!isSurfaceEligible(tags["surface"], isCrossing = true)) return null
-    return CyclewaySurfaceColourTarget(SURFACE_COLOUR_KEY, CyclewaySurfaceColourKind.CYCLEWAY, isCrossing = true)
-}
-
-/** Whether the way with the given [tags] is a crossing way (i.e. the crossing is mapped as a way) */
-fun isCrossingWay(tags: Map<String, String>): Boolean {
+private fun matchesCrossingWaySubtype(tags: Map<String, String>): Boolean {
     val highway = tags["highway"] ?: return false
-    return highway in setOf("cycleway", "path", "footway") && tags[highway] == "crossing"
+    return when (highway) {
+        "cycleway" -> tags["cycleway"] == "crossing"
+        "path" -> tags["path"] == "crossing"
+        "footway" -> tags["footway"] == "crossing"
+        else -> false
+    }
 }
 
-/** Applies the surface colour [answer] to the key of the target resolved from the [tags]. Only that
- *  key is ever written. Applying the same answer again is a no-op, but an existing, different or
- *  competing colour value is never overwritten. Eligible ways (cycleway, path, footway) and crossing
- *  nodes (crossing, traffic_signals) have disjoint highway values, so the target can be resolved
- *  from the tags alone. */
+private fun resolveCrossing(tags: Map<String, String>, forWay: Boolean): CyclewaySurfaceColourTarget? {
+    if (!isEligibleArea(tags)) return null
+    if (!matchesCrossingSubtype(tags, forWay)) return null
+    if (tags["crossing"] in NO_CROSSING_VALUES) return null
+    if (!isSurfaceEligible(tags["surface"])) return null
+
+    val keyAndKind = resolveTargetKeyAndKind(tags) ?: return null
+    return CyclewaySurfaceColourTarget(keyAndKind.first, keyAndKind.second)
+}
+
+/** `segregated=yes` on a pure foot crossing still uses `surface:colour`, not the cycle part key. */
+private fun resolveTargetKeyAndKind(tags: Map<String, String>): Pair<String, CyclewaySurfaceColourKind>? {
+    if (tags["segregated"] == "yes" && hasIdentifiableCyclePart(tags)) {
+        val surface = tags["cycleway:surface"] ?: tags["surface"]
+        if (!isSurfaceEligible(surface)) return null
+        return CYCLEWAY_PART_SURFACE_COLOUR_KEY to CyclewaySurfaceColourKind.SEGREGATED_CYCLE_PART
+    }
+    if (tags["segregated"] == "no" && isSharedFootAndCycleCrossing(tags)) {
+        return SURFACE_COLOUR_KEY to CyclewaySurfaceColourKind.SHARED_PATH
+    }
+    return SURFACE_COLOUR_KEY to CyclewaySurfaceColourKind.CYCLEWAY
+}
+
+private fun hasIdentifiableCyclePart(tags: Map<String, String>): Boolean {
+    if (hasContradictoryAccessForSegregatedCyclePart(tags)) return false
+    return when (tags["highway"]) {
+        "cycleway" -> tags["cycleway"] == "crossing" && tags["foot"] in DESIGNATED
+        "path" -> tags["path"] == "crossing" &&
+            tags["foot"] in DESIGNATED && tags["bicycle"] in DESIGNATED
+        "footway" -> tags["footway"] == "crossing" && tags["bicycle"] in DESIGNATED
+        else -> false
+    }
+}
+
+/** Explicit access restrictions that contradict a segregated foot + cycle crossing. */
+private fun hasContradictoryAccessForSegregatedCyclePart(tags: Map<String, String>): Boolean = when (tags["highway"]) {
+    "cycleway" -> tags["foot"] in CONTRADICTS_FOOT_ACCESS
+    "path" -> tags["foot"] in CONTRADICTS_FOOT_ACCESS || tags["bicycle"] in CONTRADICTS_BICYCLE_ACCESS
+    "footway" -> tags["bicycle"] in CONTRADICTS_BICYCLE_ACCESS
+    else -> false
+}
+
+private fun isSharedFootAndCycleCrossing(tags: Map<String, String>): Boolean {
+    if (tags["highway"] != "path" || tags["path"] != "crossing") return false
+    return tags["foot"] in DESIGNATED || tags["bicycle"] in DESIGNATED + setOf("yes")
+}
+
 fun applyCyclewaySurfaceColourAnswer(tags: Tags, answer: SurfaceColourAnswer) {
-    val target = resolveForWay(tags) ?: resolveForNode(tags)
-    requireNotNull(target) { "Element is not eligible for a cycleway surface colour" }
-    val existingKeys = ANSWERED_KEYS.filter { it in tags }
-    require(existingKeys.isEmpty() || (existingKeys == listOf(target.key) && tags[target.key] == answer.value)) {
+    val target = resolveCrossing(tags, forWay = true) ?: resolveCrossing(tags, forWay = false)
+    requireNotNull(target) { "Element is not eligible for a crossing surface colour" }
+    val targetKey = target.key
+    val blocking = colourKeysThatBlock(tags, targetKey).filter { it in tags }
+    require(blocking.isEmpty() || (blocking == listOf(targetKey) && tags[targetKey] == answer.value)) {
         "Surface colour is already tagged differently"
     }
-    tags[target.key] = answer.value
+    tags[targetKey] = answer.value
 }
 
-/** The target for the form of the given element, null if not eligible or the colour is known */
 fun resolveCyclewaySurfaceColourTarget(tags: Map<String, String>): CyclewaySurfaceColourTarget? =
     resolveCyclewaySurfaceColourTargetForWay(tags) ?: resolveCyclewaySurfaceColourTargetForNode(tags)
 
-private fun hasSurfaceColour(tags: Map<String, String>): Boolean = ANSWERED_KEYS.any { it in tags }
+/** Keys that prevent surveying; [crossing:markings:colour] is intentionally excluded. */
+private fun colourKeysThatBlock(tags: Map<String, String>, targetKey: String): List<String> {
+    val keys = GLOBAL_COLOUR_BLOCKING_KEYS.toMutableList()
+    if (targetKey == SURFACE_COLOUR_KEY) keys += getSurfaceColourKeys("footway:")
+    return keys.distinct()
+}
+
+private fun hasSurfaceColour(tags: Map<String, String>, targetKey: String): Boolean =
+    colourKeysThatBlock(tags, targetKey).any { it in tags }
 
 private fun isEligibleArea(tags: Map<String, String>): Boolean =
     tags["area"] != "yes" &&
         tags["indoor"].let { it == null || it == "no" } &&
         tags["conveying"].let { it == null || it == "no" }
 
-private fun isUnmarkedCrossing(tags: Map<String, String>): Boolean =
-    tags["crossing"] in NO_CROSSING_VALUES || tags["crossing:markings"] == "no"
-
-/** Coloured traffic areas are paved. On crossings, the surface is often not tagged at all. */
-private fun isSurfaceEligible(surface: String?, isCrossing: Boolean): Boolean =
-    if (surface == null) isCrossing else surface in PAVED_SURFACES
-
-/** Same semantics as [FILTER_BICYCLE_ACCESSIBLE][de.westnordost.streetcomplete.osm.FILTER_BICYCLE_ACCESSIBLE] */
-private fun isBicycleAccessible(tags: Map<String, String>): Boolean {
-    val bicycle = tags["bicycle"]
-    if (bicycle != null) return bicycle !in NOT_BICYCLE_ACCESSIBLE
-    val vehicle = tags["vehicle"]
-    if (vehicle != null) return vehicle !in NOT_ACCESSIBLE
-    return tags["access"] !in NOT_ACCESSIBLE
-}
+/** Coloured traffic areas are paved; on crossings the surface is often not tagged. */
+private fun isSurfaceEligible(surface: String?): Boolean =
+    surface == null || surface in PAVED_SURFACES

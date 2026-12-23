@@ -67,11 +67,11 @@ internal fun questContractFixtures(): List<QuestContract<*>> = buildList {
     }
     val surfaceColour = AddCyclewaySurfaceColour()
     val surfaceColourWays = listOf(
-        mapOf("highway" to "cycleway", "surface" to "asphalt"),
         mapOf("highway" to "cycleway", "cycleway" to "crossing", "crossing:markings" to "lines",
             "crossing:markings:colour" to "white"),
-        mapOf("highway" to "path", "bicycle" to "designated", "foot" to "designated",
+        mapOf("highway" to "path", "path" to "crossing", "bicycle" to "designated", "foot" to "designated",
             "segregated" to "yes", "surface" to "paving_stones"),
+        mapOf("highway" to "footway", "footway" to "crossing"),
     )
     for (tags in surfaceColourWays) {
         for (colour in listOf(SurfaceColour.NONE, SurfaceColour.RED)) {
@@ -81,8 +81,7 @@ internal fun questContractFixtures(): List<QuestContract<*>> = buildList {
         }
     }
     add(QuestContract(surfaceColour, SurfaceColourAnswer.of(SurfaceColour.NONE),
-        mapOf("highway" to "crossing", "crossing" to "traffic_signals", "bicycle" to "designated",
-            "crossing:markings:colour" to "white"),
+        mapOf("highway" to "crossing", "crossing:markings:colour" to "white"),
         { tags ->
             val n = node(1, tags = tags)
             surfaceColour.getApplicableElements(TestMapDataWithGeometry(listOf(n))).any { it.id == n.id }
@@ -119,7 +118,7 @@ class QuestContractTest {
         val fixtures = questContractFixtures().filter {
             it.quest is AddCyclewaySurfaceColour || it.quest is AddRoadAttachedCyclewaySurfaceColour
         }
-        assertEquals(10, fixtures.size)
+        assertEquals(10, fixtures.size) // 7 crossing surface colour + 3 road-attached
         for (fixture in fixtures) {
             val after = fixture.verify()
             assertEquals(null, after["surface:colour"]?.takeIf { fixture.quest is AddRoadAttachedCyclewaySurfaceColour })

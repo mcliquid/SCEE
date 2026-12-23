@@ -46,6 +46,8 @@ object Prefs {
     const val MAIN_MENU_FULL_GRID = "main_menu_full_grid"
     const val CREATE_POI_RECENT_FEATURE_IDS = "create_poi_recent_feature_ids"
     const val DYNAMIC_QUEST_CREATION = "dynamic_quest_creation"
+    /** Persisted revision for one-off [AddCyclewaySurfaceColour] quest DB refresh after logic changes. */
+    const val ADD_CYCLEWAY_SURFACE_COLOUR_QUEST_LOGIC_REVISION = "add_cycleway_surface_colour_quest_logic_revision"
     /** Expert only: ask quests in all countries, for quest types that explicitly allow it */
     const val OVERRIDE_COUNTRY_RESTRICTIONS = "override_country_restrictions"
     const val QUEST_MONITOR = "quest_monitor"

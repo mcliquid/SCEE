@@ -5,7 +5,6 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -19,8 +18,16 @@ import de.westnordost.streetcomplete.data.meta.CountryInfo
 import de.westnordost.streetcomplete.data.meta.IncompleteCountryInfo
 import de.westnordost.streetcomplete.data.osm.edits.MapDataWithEditsSource
 import de.westnordost.streetcomplete.data.osm.mapdata.Element
+import de.westnordost.streetcomplete.data.osm.geometry.ElementGeometry
+import de.westnordost.streetcomplete.data.osm.osmquests.Action
 import de.westnordost.streetcomplete.data.osm.osmquests.Answer
 import de.westnordost.streetcomplete.data.osm.osmquests.OsmElementQuestType
+import de.westnordost.streetcomplete.data.osm.osmquests.OsmQuest
+import de.westnordost.streetcomplete.data.osm.osmquests.OsmQuestSource
+import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.matcher.any
 import de.westnordost.streetcomplete.data.preferences.Preferences
 import de.westnordost.streetcomplete.osm.surface_colour.RoadCyclewaySurfaceColourAnswer
 import de.westnordost.streetcomplete.osm.surface_colour.SurfaceColourAnswer
@@ -58,7 +65,30 @@ class SurfaceColourFormTest {
         })
     }
 
-    @After fun closeKoin() { testKoin.close() }
+    private var auxiliaryKoin: org.koin.core.KoinApplication? = null
+
+    private fun withQuestSource(quests: OsmQuestSource, block: @Composable () -> Unit) {
+        auxiliaryKoin?.close()
+        auxiliaryKoin = koinApplication {
+            modules(module {
+                single<Preferences> { preferences }
+                single<MapDataWithEditsSource> { mock() }
+                single<OsmQuestSource> { quests }
+                single { FeatureDictionary.create(SystemFileSystem, "src/commonMain/composeResources/files/osmfeatures/default") }
+            })
+        }
+        compose.setContent {
+            KoinIsolatedContext(auxiliaryKoin!!) {
+                MaterialTheme { block() }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @After fun closeAuxiliaryKoin() {
+        auxiliaryKoin?.close()
+        auxiliaryKoin = null
+    }
 
     private fun show(quest: OsmElementQuestType<*>, element: Element, content: @Composable () -> Unit) {
         Prefs.preferences = preferences
@@ -86,7 +116,7 @@ class SurfaceColourFormTest {
                 target = resolveCyclewaySurfaceColourTarget(crossing.tags)!!,
             )
         }
-        compose.onNodeWithText("What colour is the surface of this bicycle crossing?").assertIsDisplayed()
+        compose.onNodeWithText("What colour is the surface of this crossing?").assertIsDisplayed()
         compose.onNodeWithText("No coloured surface marking").assertIsDisplayed().performClick()
         compose.waitForIdle()
         assertEquals(listOf(SurfaceColourAnswer("none")), answers)
@@ -136,18 +166,60 @@ class SurfaceColourFormTest {
         assertEquals(listOf(RoadCyclewaySurfaceColourAnswer(red, red)), answers)
     }
 
-    @Test fun `road colour picker other colour opens custom dialog`() {
+    @Test fun `stale plain cycleway dispatches dismiss once`() {
+        val plain = way(9, listOf(1, 2), mapOf("highway" to "cycleway"))
+        var dismissals = 0
+        val quests = mock<OsmQuestSource> {
+            every { getValidated(any()) } calls { null }
+        }
+        withQuestSource(quests) {
+            CompositionLocalProvider(
+                LocalQuestType provides AddCyclewaySurfaceColour(),
+                LocalElement provides plain,
+            ) {
+                AddCyclewaySurfaceColourQuestForm(
+                    on = { if (it == Action.Dismiss) dismissals++ },
+                    element = plain,
+                    geometry = pGeom(),
+                )
+            }
+        }
+        compose.waitUntil(10_000) { dismissals == 1 }
+    }
+
+    @Test fun `valid crossing opens quest form after validation`() {
+        val plainCrossing = way(10, listOf(1, 2), mapOf("highway" to "cycleway", "cycleway" to "crossing"))
+        val quests = mock<OsmQuestSource> {
+            every { getValidated(any()) } calls { (q: OsmQuest) -> q }
+        }
+        withQuestSource(quests) {
+            CompositionLocalProvider(
+                LocalQuestType provides AddCyclewaySurfaceColour(),
+                LocalElement provides plainCrossing,
+            ) {
+                AddCyclewaySurfaceColourQuestForm(
+                    on = { },
+                    element = plainCrossing,
+                    geometry = pGeom(),
+                )
+            }
+        }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("What colour is the surface of this crossing?").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test fun `road colour picker same-both opens preset grid`() {
         val road = way(4, listOf(1, 2), mapOf("highway" to "residential", "cycleway:both" to "lane"))
         show(AddRoadAttachedCyclewaySurfaceColour(), road) {
             AddRoadAttachedCyclewaySurfaceColourForm({ }, road, pGeom(), country)
         }
         compose.onNodeWithText("Both sides have the same colour").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Red", substring = false).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Red").performClick()
         compose.waitForIdle()
-        compose.onAllNodesWithText("Other colour").onLast().performClick()
-        compose.waitForIdle()
-        compose.onNode(hasSetTextAction()).assertIsDisplayed()
-        compose.onNodeWithText("Cancel").performClick()
-        compose.waitForIdle()
-        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithContentDescription("OK").assertIsDisplayed()
     }
 }

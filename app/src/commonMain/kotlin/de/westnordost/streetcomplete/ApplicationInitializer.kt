@@ -7,6 +7,7 @@ import de.westnordost.streetcomplete.data.download.tiles.DownloadedTilesControll
 import de.westnordost.streetcomplete.data.edithistory.EditHistoryController
 import de.westnordost.streetcomplete.data.preferences.Preferences
 import de.westnordost.streetcomplete.data.preferences.ResurveyIntervalsUpdater
+import de.westnordost.streetcomplete.data.osm.osmquests.OsmQuestController
 import de.westnordost.streetcomplete.data.quest.AutoSyncer
 import de.westnordost.streetcomplete.util.TempLogger
 import de.westnordost.streetcomplete.util.ktx.nowAsEpochMilliseconds
@@ -61,6 +62,8 @@ class ApplicationInitializer(
         scope.launch {
             preloader.preload()
         }
+
+        OsmQuestController.migrateAddCyclewaySurfaceColourQuestLogicIfNeeded(prefs)
 
         val migrated = try {
             val lastVersion = prefs.lastDataVersion

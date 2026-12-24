@@ -28,8 +28,12 @@ import de.westnordost.streetcomplete.osm.cycleway.SidepathUsageDialogs
 import de.westnordost.streetcomplete.osm.cycleway.hideSidepathUsageQuest
 import de.westnordost.streetcomplete.osm.cycleway.needsSidepathFollowUp
 import de.westnordost.streetcomplete.osm.cycleway.isSelectable
+import de.westnordost.streetcomplete.osm.cycleway.defaultCyclewayDirectionForTags
+import de.westnordost.streetcomplete.osm.cycleway.isCyclewayDirectionAmbiguous
+import de.westnordost.streetcomplete.osm.cycleway.isPhysicalCycleway
 import de.westnordost.streetcomplete.osm.cycleway.parseCyclewaySides
 import de.westnordost.streetcomplete.osm.cycleway.selectableOrNullValues
+import de.westnordost.streetcomplete.osm.cycleway.withoutAmbiguousDirections
 import de.westnordost.streetcomplete.osm.cycleway.wasNoOnewayForCyclistsButNowItIs
 import de.westnordost.streetcomplete.osm.cycleway.withDefaultDirection
 import de.westnordost.streetcomplete.osm.oneway.Direction
@@ -65,14 +69,24 @@ fun AddCyclewayForm(
 ) {
     val favKey = "AddCyclewayForm"
 
-    val originalCycleway = remember(element) {
+    val parsedCycleway = remember(element, countryInfo) {
         parseCyclewaySides(element.tags, countryInfo.isLeftHandTraffic)
             ?.selectableOrNullValues(countryInfo)
             ?: Sides<CyclewayAndDirection>(null, null)
     }
+    val originalCycleway = remember(element, parsedCycleway, countryInfo) {
+        parsedCycleway.withoutAmbiguousDirections(element.tags, countryInfo.isLeftHandTraffic)
+    }
 
-    val sideRelevance = remember(element, originalCycleway, countryInfo.isLeftHandTraffic) {
-        getCyclewaySideRelevance(element, originalCycleway, countryInfo.isLeftHandTraffic)
+    val sideRelevance = remember(element, parsedCycleway, countryInfo.isLeftHandTraffic) {
+        getCyclewaySideRelevance(element, parsedCycleway, countryInfo.isLeftHandTraffic)
+    }
+    val showAmbiguousDirectionHint = remember(element, parsedCycleway, countryInfo) {
+        listOf(false to parsedCycleway.left, true to parsedCycleway.right).any { (isRight, side) ->
+            side != null && isCyclewayDirectionAmbiguous(
+                element.tags, isRight, side, countryInfo.isLeftHandTraffic
+            )
+        }
     }
     val showBothSides = sideRelevance.left && sideRelevance.right
 
@@ -112,6 +126,7 @@ fun AddCyclewayForm(
 
     var confirmNotOnewayForCyclists by remember { mutableStateOf(false) }
     var confirmSelectReverseCyclewayDirection by remember { mutableStateOf(false) }
+    var confirmYesResurveyAgainstTraffic by remember { mutableStateOf(false) }
 
     var pendingSidepathSides by remember { mutableStateOf<Sides<CyclewayAndDirection>?>(null) }
 
@@ -136,7 +151,20 @@ fun AddCyclewayForm(
         }
     }
 
+    fun sidesNeedContraflowConfirmationOnYes(sides: Sides<CyclewayAndDirection>): Boolean {
+        if (isOneway) return false
+        fun sideIsContraflow(side: CyclewayAndDirection?, isRight: Boolean): Boolean {
+            if (side == null || !isPhysicalCycleway(side.cycleway)) return false
+            val default = defaultCyclewayDirectionForTags(element.tags, isRight, countryInfo.isLeftHandTraffic)
+            return side.direction == default.reverse()
+        }
+        return sideIsContraflow(sides.left, false) || sideIsContraflow(sides.right, true)
+    }
+
     val content: @Composable () -> Unit = {
+        if (showAmbiguousDirectionHint) {
+            Text(stringResource(Res.string.quest_cycleway_ambiguous_direction_hint))
+        }
         CyclewayForm(
             value = cycleways,
             onValueChanged = {
@@ -173,7 +201,11 @@ fun AddCyclewayForm(
                         isDisplayingPrevious = false
                     },
                     AnswerItem(stringResource(Res.string.quest_generic_hasFeature_yes)) {
-                        on(Answer(cycleways))
+                        if (sidesNeedContraflowConfirmationOnYes(cycleways)) {
+                            confirmYesResurveyAgainstTraffic = true
+                        } else {
+                            on(Answer(cycleways))
+                        }
                     }
                 ),
                 isResurvey = true,
@@ -255,6 +287,17 @@ fun AddCyclewayForm(
         AreYouSureDialog(
             onDismissRequest = { confirmSelectReverseCyclewayDirection = false },
             onConfirmed = { selectionMode = CyclewayFormSelectionMode.REVERSE },
+            text = { Text(stringResource(Res.string.cycleway_reverse_direction_warning)) }
+        )
+    }
+
+    if (confirmYesResurveyAgainstTraffic) {
+        AreYouSureDialog(
+            onDismissRequest = { confirmYesResurveyAgainstTraffic = false },
+            onConfirmed = {
+                confirmYesResurveyAgainstTraffic = false
+                on(Answer(cycleways))
+            },
             text = { Text(stringResource(Res.string.cycleway_reverse_direction_warning)) }
         )
     }

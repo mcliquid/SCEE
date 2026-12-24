@@ -697,6 +697,7 @@
     <string name="quest_lampMount_bentMast">Gebogener Pfahl</string>
     <string name="quest_lampMount_suspended">An einem Draht aufgehängt</string>
     <string name="quest_bench_armrest_title">Hat diese Bank Armlehnen?</string>
+    <string name="quest_cycleway_ambiguous_direction_hint">Die eingetragene Fahrtrichtung ist nicht eindeutig. Bitte wähle den Radweg neu aus.</string>
     <string name="quest_cyclewayPartSmoothness_title">Wie ist die Qualität der Oberfläche des Radwegs hier?</string>
     <string name="quest_material_pebbledash">Kieselputz</string>
     <string name="quest_postOffice_postPartner_hint">Auch wenn es als amenity=post_office gekennzeichnet ist, wird post_partner oft benutzt, um den genauen Standort eines Postschalters anzugeben.</string>

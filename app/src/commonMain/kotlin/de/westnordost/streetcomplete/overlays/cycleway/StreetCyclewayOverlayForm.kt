@@ -1,6 +1,7 @@
 package de.westnordost.streetcomplete.overlays.cycleway
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
@@ -46,8 +47,10 @@ import de.westnordost.streetcomplete.osm.cycleway.needsSidepathQuestion
 import de.westnordost.streetcomplete.osm.cycleway.needsSidepathFollowUp
 import de.westnordost.streetcomplete.osm.cycleway.applyTo
 import de.westnordost.streetcomplete.osm.cycleway.isSelectable
+import de.westnordost.streetcomplete.osm.cycleway.isCyclewayDirectionAmbiguous
 import de.westnordost.streetcomplete.osm.cycleway.parseCyclewaySides
 import de.westnordost.streetcomplete.osm.cycleway.selectableOrNullValues
+import de.westnordost.streetcomplete.osm.cycleway.withoutAmbiguousDirections
 import de.westnordost.streetcomplete.osm.cycleway.wasNoOnewayForCyclistsButNowItIs
 import de.westnordost.streetcomplete.osm.cycleway.withDefaultDirection
 import de.westnordost.streetcomplete.osm.oneway.Direction
@@ -78,10 +81,20 @@ fun StreetCyclewayOverlayForm(
             .map { it.withDefaultDirection(countryInfo.isLeftHandTraffic) }
             .filter { sides -> sides.all { it?.isSelectable(countryInfo) != false } }
     }
-    val originalCycleway = remember(element) {
+    val parsedCycleway = remember(element, countryInfo) {
         parseCyclewaySides(element.tags, countryInfo.isLeftHandTraffic)
             ?.selectableOrNullValues(countryInfo)
             ?: Sides<CyclewayAndDirection>(null, null)
+    }
+    val originalCycleway = remember(element, parsedCycleway, countryInfo) {
+        parsedCycleway.withoutAmbiguousDirections(element.tags, countryInfo.isLeftHandTraffic)
+    }
+    val showAmbiguousDirectionHint = remember(element, parsedCycleway, countryInfo) {
+        listOf(false to parsedCycleway.left, true to parsedCycleway.right).any { (isRight, side) ->
+            side != null && isCyclewayDirectionAmbiguous(
+                element.tags, isRight, side, countryInfo.isLeftHandTraffic
+            )
+        }
     }
     val originalBicycleBoulevard = remember(element) { parseBicycleBoulevard(element.tags) }
     val originalBicycleInPedestrianStreet = remember(element) { parseBicycleInPedestrianStreet(element.tags) }
@@ -239,6 +252,10 @@ fun StreetCyclewayOverlayForm(
         otherAnswers = ::createOtherAnswers,
         contentPadding = PaddingValues.Zero,
     ) {
+        Column {
+            if (showAmbiguousDirectionHint) {
+                Text(stringResource(Res.string.quest_cycleway_ambiguous_direction_hint))
+            }
         Box(contentAlignment = Alignment.Center) {
             CyclewayForm(
                 value = cycleways,
@@ -263,6 +280,7 @@ fun StreetCyclewayOverlayForm(
                     BicycleBoulevardSign()
                 }
             }
+        }
         }
     }
 

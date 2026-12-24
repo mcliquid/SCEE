@@ -172,21 +172,17 @@ private fun parseDirectionForSide(
     val sideVal = if (isRight) ":right" else ":left"
     val cyclewayKey = "cycleway$sideVal"
     val sidewalkKey = "sidewalk$sideVal"
-    val explicitDirection = when (tags["$cyclewayKey:oneway"]) {
-        "yes" -> Direction.FORWARD
-        "-1" ->  Direction.BACKWARD
-        "no" ->  Direction.BOTH
+    val explicitDirection = parseCyclewayOnewayTag(tags["$cyclewayKey:oneway"])
         // An independent track never inherits the sidewalk's bicycle direction.
-        else -> if (cycleway == TRACK) null else when (tags["$sidewalkKey:oneway:bicycle"]) {
-            "yes" -> Direction.FORWARD
-            "-1" ->  Direction.BACKWARD
-            "no" ->  when (tags["$sidewalkKey:bicycle:signed"]) {
+        ?: if (cycleway == TRACK) null else when (parseCyclewayOnewayTag(tags["$sidewalkKey:oneway:bicycle"])) {
+            Direction.FORWARD -> Direction.FORWARD
+            Direction.BACKWARD -> Direction.BACKWARD
+            Direction.BOTH -> when (tags["$sidewalkKey:bicycle:signed"]) {
                 "yes" -> Direction.BOTH
                 else -> null
             }
-            else -> null
+            null -> null
         }
-    }
     val hasDirectionalFacility = cycleway != null && cycleway !in listOf(NONE, NONE_NO_ONEWAY, SEPARATE)
     return explicitDirection
         ?: onewayDirection?.takeIf { hasDirectionalFacility }

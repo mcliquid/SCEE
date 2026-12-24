@@ -61,7 +61,7 @@ fun Sides<CyclewayAndDirection>.applyTo(tags: Tags, isLeftHandTraffic: Boolean) 
     val preserveBothOneway = restoreAmbiguousOnewayForUnansweredSides(
         originalTags, tags, left, right, isLeftHandTraffic
     )
-    removeOrphanOnewayOnNonPhysicalSides(tags)
+    removeOrphanOnewayOnNonPhysicalSides(tags, left, right)
     ensureAnsweredCyclewayDirections(tags, left, right, isLeftHandTraffic, preserveBothOneway)
 
     tags.mergeSides("cycleway")
@@ -215,11 +215,21 @@ private fun restoreAmbiguousOnewayForUnansweredSides(
     return preserveBothOneway
 }
 
-private fun removeOrphanOnewayOnNonPhysicalSides(tags: Tags) {
-    for (side in listOf("left", "right")) {
-        val cycleway = tags["cycleway:$side"] ?: continue
+private fun removeOrphanOnewayOnNonPhysicalSides(
+    tags: Tags,
+    answeredLeft: CyclewayAndDirection?,
+    answeredRight: CyclewayAndDirection?,
+) {
+    if (answeredLeft != null) {
+        val cycleway = tags["cycleway:left"]
         if (cycleway == "no" || cycleway == "separate") {
-            tags.remove("cycleway:$side:oneway")
+            tags.remove("cycleway:left:oneway")
+        }
+    }
+    if (answeredRight != null) {
+        val cycleway = tags["cycleway:right"]
+        if (cycleway == "no" || cycleway == "separate") {
+            tags.remove("cycleway:right:oneway")
         }
     }
 }

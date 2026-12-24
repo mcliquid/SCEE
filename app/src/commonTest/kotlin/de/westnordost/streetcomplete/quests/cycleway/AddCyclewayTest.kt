@@ -413,8 +413,32 @@ class AddCyclewayTest {
         )
     }
 
-    @Test fun `not applicable to two-way road with unsuffixed cycleway tag`() {
-        assertApplicability(mapOf("cycleway" to "track"), bulk = false, single = false)
+    @Test fun `applicable to two-way road with unsuffixed cycleway track`() {
+        assertApplicability(mapOf("cycleway" to "track"), bulk = true, single = true)
+    }
+
+    @Test fun `applicable to fresh cycleway track without explicit sides`() {
+        val way = way(
+            1L, listOf(1, 2, 3), mapOf("highway" to "primary", "cycleway" to "track"),
+            timestamp = nowAsEpochMilliseconds(),
+        )
+        assertTrue(questType.isApplicableTo(way)!!)
+    }
+
+    @Test fun matrix_36_fresh_track_on_residential_oneway_is_applicable() {
+        val way = way(
+            tags = mapOf("highway" to "residential", "oneway" to "yes", "cycleway" to "track"),
+            timestamp = nowAsEpochMilliseconds(),
+        )
+        assertTrue(questType.isApplicableTo(way)!!)
+    }
+
+    @Test fun matrix_37_unsuffixed_track_with_cycleway_oneway_yes_is_applicable() {
+        assertApplicability(
+            mapOf("cycleway" to "track", "cycleway:oneway" to "yes"),
+            bulk = true,
+            single = true,
+        )
     }
 
     @Test fun `not applicable to two-way road with unknown value on one side`() {
@@ -528,7 +552,7 @@ class AddCyclewayTest {
         val way = way(
             1L, listOf(1, 2, 3), mapOf(
                 "highway" to "primary",
-                "cycleway" to "track"
+                "cycleway:both" to "track",
             ), timestamp = nowAsEpochMilliseconds()
         )
         val mapData = TestMapDataWithGeometry(listOf(way))

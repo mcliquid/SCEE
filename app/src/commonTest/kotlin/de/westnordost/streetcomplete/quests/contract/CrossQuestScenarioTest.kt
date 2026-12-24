@@ -15,7 +15,10 @@ import de.westnordost.streetcomplete.osm.cycleway.CyclewayAndDirection
 import de.westnordost.streetcomplete.osm.oneway.Direction
 import de.westnordost.streetcomplete.osm.surface.Surface
 import de.westnordost.streetcomplete.osm.cycleway_track_surface.CyclewayTrackSurfaceAnswer
+import de.westnordost.streetcomplete.quests.smoothness.Smoothness
 import de.westnordost.streetcomplete.quests.cycleway.AddCycleway
+import de.westnordost.streetcomplete.quests.smoothness.AddCyclewayPartSmoothness
+import de.westnordost.streetcomplete.quests.smoothness.PartSmoothnessAnswer
 import de.westnordost.streetcomplete.quests.surface.AddRoadAttachedCyclewaySurface
 import kotlin.test.Test
 import kotlin.test.BeforeTest
@@ -26,6 +29,41 @@ import kotlin.test.assertTrue
 
 class CrossQuestScenarioTest {
     @BeforeTest fun setup() { Prefs.preferences = inMemoryPrefs() }
+
+    @Test fun `bare cycleway track chain through surface and smoothness`() {
+        val cycleway = AddCycleway { CountryInfo(null, listOf(IncompleteCountryInfo(isLeftHandTraffic = false))) }
+        val surface = AddRoadAttachedCyclewaySurface()
+        val smoothness = AddCyclewayPartSmoothness()
+        val before = mapOf("highway" to "residential", "cycleway" to "track")
+        assertTrue(cycleway.isApplicableTo(way(tags = before))!!)
+        val afterCycleway = cycleway.answeredTags(
+            Sides(
+                CyclewayAndDirection(Cycleway.TRACK, Direction.BACKWARD),
+                CyclewayAndDirection(Cycleway.TRACK, Direction.FORWARD),
+            ),
+            before,
+        )
+        assertNull(afterCycleway["cycleway"])
+        assertFalse(cycleway.isApplicableTo(way(tags = afterCycleway))!!)
+        assertTrue(surface.isApplicableTo(way(tags = afterCycleway)))
+        val afterSurface = surface.answeredTags(
+            CyclewayTrackSurfaceAnswer(
+                mapOf(
+                    "cycleway:left:surface" to Surface.SETT,
+                    "cycleway:right:surface" to Surface.SETT,
+                ),
+            ),
+            afterCycleway,
+        )
+        assertFalse(surface.isApplicableTo(way(tags = afterSurface)))
+        assertTrue(smoothness.isApplicableTo(way(tags = afterSurface)))
+        val afterSmoothness = smoothness.answeredTags(
+            PartSmoothnessAnswer(mapOf("cycleway:left:smoothness" to Smoothness.GOOD, "cycleway:right:smoothness" to Smoothness.GOOD)),
+            afterSurface,
+        )
+        assertFalse(smoothness.isApplicableTo(way(tags = afterSmoothness)))
+        assertFalse(cycleway.isApplicableTo(way(tags = afterSmoothness))!!)
+    }
 
     @Test fun `cycleway removal clears a previously surveyed track surface`() {
         val surface = AddRoadAttachedCyclewaySurface()

@@ -1,12 +1,15 @@
 package de.westnordost.streetcomplete.osm.cycleway
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.testTag
 import com.cheonjaeung.compose.grid.SimpleGridCells
 import de.westnordost.streetcomplete.data.meta.CountryInfo
 import de.westnordost.streetcomplete.osm.Sides
@@ -44,9 +47,13 @@ fun CyclewayForm(
     }
 
     Box(
-        modifier = modifier,
+        modifier = modifier
+            .fillMaxWidth()
+            .clipToBounds()
+            .testTag("cycleway_street_side_form"),
     ) {
         StreetSideForm(
+            modifier = Modifier.fillMaxWidth(),
             value = value,
             onValueChanged = onValueChanged,
             getIllustrationPainter = { cyclewayAndDirection, side ->

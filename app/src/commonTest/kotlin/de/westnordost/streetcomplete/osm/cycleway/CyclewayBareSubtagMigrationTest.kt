@@ -111,7 +111,7 @@ class CyclewayBareSubtagMigrationTest {
             "cycleway:left:lane" to "exclusive",
         )
         val tags = StringMapChangesBuilder(original)
-        cycleway(Cycleway.NONE to FORWARD, TRACK to FORWARD).applyTo(tags, false)
+        Sides(null, CyclewayAndDirection(TRACK, FORWARD)).applyTo(tags, false)
         assertEquals("2", tags["cycleway:left:width"])
         assertEquals("2", tags["cycleway:right:width"])
         assertNull(tags["cycleway:both:width"])

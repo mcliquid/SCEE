@@ -348,6 +348,7 @@ private fun Element.hasOldInvalidOrAmbiguousCyclewayTags(countryInfo: CountryInf
     if (sides.any { it?.cycleway == Cycleway.SEPARATE }) return false
     // or it is older than x years
     if (olderThan4Years.matches(this)) return true
+    if (hasTrackWithoutSide()) return true
     // has any ambiguous cycleway tags
     if (countryInfo != null) {
         if (sides.any { it?.cycleway?.isAmbiguous(countryInfo) == true }) return true
@@ -357,4 +358,16 @@ private fun Element.hasOldInvalidOrAmbiguousCyclewayTags(countryInfo: CountryInf
         if (sides.any { it?.cycleway == Cycleway.UNSPECIFIED_LANE }) return null
     }
     return false
+}
+
+/** [cycleway](https://wiki.openstreetmap.org/wiki/Tag:cycleway=track) is often used for a track on
+ *  just one side, so ask which side is meant. */
+private fun Element.hasTrackWithoutSide(): Boolean {
+    if (tags["cycleway"] != "track") return false
+    val isLeftKnown = "cycleway:left" in tags || "cycleway:both" in tags
+    val isRightKnown = "cycleway:right" in tags || "cycleway:both" in tags
+    if (isLeftKnown && isRightKnown) return false
+    // per-lane tagging cannot be expressed with sides
+    if (tags.keys.any { it.startsWith("cycleway:lanes") || it.startsWith("bicycle:lanes") }) return false
+    return true
 }

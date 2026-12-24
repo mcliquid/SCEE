@@ -77,7 +77,10 @@ private fun migrateOneBareSubtag(
     for (side in targetSides) {
         val sideKey = "cycleway:$side:$subtag"
         if (tags.containsKey(sideKey)) {
-            if (tags[sideKey] == value) copiedToAnySide = true
+            if (tags[sideKey] == value) {
+                copiedToAnySide = true
+                copyCheckDates(tags, bareKey, sideKey)
+            }
             continue
         }
         tags[sideKey] = value
@@ -117,14 +120,35 @@ private fun expandBothSubtagToSide(tags: Tags, subtag: String, side: String) {
     val bothKey = "cycleway:both:$subtag"
     val bothValue = tags[bothKey] ?: return
     val sideFullKey = "cycleway:$side:$subtag"
+    val otherSide = if (side == "left") "right" else "left"
+    val otherFullKey = "cycleway:$otherSide:$subtag"
     if (!tags.containsKey(sideFullKey)) tags[sideFullKey] = bothValue
+    val otherCycleway = tags["cycleway:$otherSide"]
+    if (otherCycleway != null && otherCycleway != "no" && !tags.containsKey(otherFullKey)) {
+        tags[otherFullKey] = bothValue
+    }
     tags.remove(bothKey)
     for (pattern in checkDateKeyPatterns) {
         val bothDateKey = pattern.replace("%s", bothKey)
         val bothDate = tags[bothDateKey] ?: continue
-        val sideDateKey = pattern.replace("%s", sideFullKey)
-        if (!tags.containsKey(sideDateKey)) tags[sideDateKey] = bothDate
+        if (!tags.containsKey(pattern.replace("%s", sideFullKey))) {
+            tags[pattern.replace("%s", sideFullKey)] = bothDate
+        }
+        if (otherCycleway != null && otherCycleway != "no" &&
+            !tags.containsKey(pattern.replace("%s", otherFullKey))
+        ) {
+            tags[pattern.replace("%s", otherFullKey)] = bothDate
+        }
         tags.remove(bothDateKey)
+    }
+    if (subtag == "width") {
+        val bothSourceKey = "source:cycleway:both:width"
+        val bothSource = tags[bothSourceKey] ?: return
+        if (!tags.containsKey("source:$sideFullKey")) tags["source:$sideFullKey"] = bothSource
+        if (otherCycleway != null && otherCycleway != "no" && !tags.containsKey("source:$otherFullKey")) {
+            tags["source:$otherFullKey"] = bothSource
+        }
+        tags.remove(bothSourceKey)
     }
 }
 

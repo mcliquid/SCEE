@@ -76,6 +76,47 @@ class CyclewayBareSubtagMigrationTest {
         assertEquals("band", tags["source:cycleway:right:width"])
     }
 
+    @Test fun `both width migration copies source to target side`() {
+        val original = mapOf(
+            "cycleway" to "track",
+            "cycleway:width" to "1.5",
+            "cycleway:both:width" to "2",
+            "source:cycleway:both:width" to "estimate",
+        )
+        val tags = StringMapChangesBuilder(original)
+        cycleway(Cycleway.NONE to FORWARD, TRACK to FORWARD).applyTo(tags, false)
+        assertEquals("estimate", tags["source:cycleway:right:width"])
+        assertNull(tags["source:cycleway:both:width"])
+    }
+
+    @Test fun `bare check date copied when side already has same subtag value`() {
+        val original = mapOf(
+            "cycleway" to "track",
+            "cycleway:smoothness" to "good",
+            "check_date:cycleway:smoothness" to "2020-01-01",
+            "cycleway:right:smoothness" to "good",
+        )
+        val tags = StringMapChangesBuilder(original)
+        cycleway(Cycleway.NONE to FORWARD, TRACK to FORWARD).applyTo(tags, false)
+        assertNull(tags["cycleway:smoothness"])
+        assertEquals("2020-01-01", tags["check_date:cycleway:right:smoothness"])
+    }
+
+    @Test fun `both width kept on lane side when only track side answered N2`() {
+        val original = mapOf(
+            "cycleway" to "track",
+            "cycleway:width" to "1.5",
+            "cycleway:both:width" to "2",
+            "cycleway:left" to "lane",
+            "cycleway:left:lane" to "exclusive",
+        )
+        val tags = StringMapChangesBuilder(original)
+        cycleway(Cycleway.NONE to FORWARD, TRACK to FORWARD).applyTo(tags, false)
+        assertEquals("2", tags["cycleway:left:width"])
+        assertEquals("2", tags["cycleway:right:width"])
+        assertNull(tags["cycleway:both:width"])
+    }
+
     @Test fun `bare subtag removed when side already has same value`() {
         val original = mapOf(
             "cycleway" to "track",

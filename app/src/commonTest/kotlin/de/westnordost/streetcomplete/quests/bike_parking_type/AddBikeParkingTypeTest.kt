@@ -2,6 +2,7 @@ package de.westnordost.streetcomplete.quests.bike_parking_type
 
 import de.westnordost.streetcomplete.Prefs
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapEntryAdd
+import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapEntryModify
 import de.westnordost.streetcomplete.quests.answerAppliedTo
 import de.westnordost.streetcomplete.quests.bike_parking_type.BikeParkingType.*
 import de.westnordost.streetcomplete.resources.Res
@@ -79,6 +80,23 @@ class AddBikeParkingTypeTest {
     @Test fun `eligible without bicycle_parking type`() {
         assertTrue(quest.isApplicableTo(node(tags = mapOf("amenity" to "bicycle_parking"))))
         assertTrue(quest.isApplicableTo(way(tags = mapOf("amenity" to "bicycle_parking"))))
+    }
+
+    @Test fun `eligible when bicycle_parking is yes`() {
+        val tags = mapOf("amenity" to "bicycle_parking", "bicycle_parking" to "yes")
+        assertTrue(quest.isApplicableTo(node(tags = tags)))
+        assertTrue(quest.isApplicableTo(way(tags = tags)))
+    }
+
+    @Test fun `not eligible for other amenities`() {
+        assertFalse(quest.isApplicableTo(node(tags = mapOf("amenity" to "bicycle_rental"))))
+    }
+
+    @Test fun `answer replaces bicycle_parking yes`() {
+        assertEquals(
+            setOf(StringMapEntryModify("bicycle_parking", "yes", "bollard")),
+            quest.answerAppliedTo(BOLLARD, mapOf("amenity" to "bicycle_parking", "bicycle_parking" to "yes")),
+        )
     }
 
     @Test fun `not eligible after bicycle_parking is set`() {

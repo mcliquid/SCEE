@@ -23,7 +23,7 @@ class AddBikeParkingType : OsmFilterQuestType<BikeParkingType>() {
         nodes, ways with
           amenity = bicycle_parking
           and $SURVEYABLE_BICYCLE_PARKING_ACCESS
-          and !bicycle_parking
+          and (!bicycle_parking or bicycle_parking = yes)
     """
     override val changesetComment = "Specify bicycle parking types"
     override val wikiLink = "Key:bicycle_parking"

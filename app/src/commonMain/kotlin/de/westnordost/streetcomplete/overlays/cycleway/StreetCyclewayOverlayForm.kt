@@ -3,6 +3,9 @@ package de.westnordost.streetcomplete.overlays.cycleway
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -254,7 +257,12 @@ fun StreetCyclewayOverlayForm(
     ) {
         Column {
             if (showAmbiguousDirectionHint) {
-                Text(stringResource(Res.string.quest_cycleway_ambiguous_direction_hint))
+                Text(
+                    stringResource(Res.string.quest_cycleway_ambiguous_direction_hint),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 4.dp),
+                )
             }
         Box(contentAlignment = Alignment.Center) {
             CyclewayForm(

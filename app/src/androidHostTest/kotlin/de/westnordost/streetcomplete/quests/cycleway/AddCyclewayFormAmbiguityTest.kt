@@ -6,6 +6,7 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import de.westnordost.osmfeatures.FeatureDictionary
@@ -22,6 +23,7 @@ import de.westnordost.streetcomplete.testutils.inMemoryPrefs
 import de.westnordost.streetcomplete.testutils.pGeom
 import de.westnordost.streetcomplete.testutils.way
 import de.westnordost.streetcomplete.ui.common.quest.LocalElement
+import de.westnordost.streetcomplete.ui.common.quest.LocalMapRotation
 import de.westnordost.streetcomplete.ui.common.quest.LocalQuestType
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -117,6 +119,34 @@ class AddCyclewayFormAmbiguityTest {
     @Test fun `ambiguous direction hint is visible in quest form`() {
         show(mapOf("cycleway" to "track", "cycleway:oneway" to "yes"))
         compose.onNodeWithText("ambiguous", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun `ambiguous hint sits above clipped cycleway illustration at vertical road angle`() {
+        Prefs.preferences = preferences
+        val element = way(tags = mapOf("highway" to "residential", "cycleway" to "track", "cycleway:oneway" to "yes"))
+        compose.setContent {
+            KoinIsolatedContext(testKoin) {
+                MaterialTheme {
+                    CompositionLocalProvider(
+                        LocalQuestType provides AddCycleway { countryInfo },
+                        LocalElement provides element,
+                        LocalMapRotation provides 0f,
+                    ) {
+                        AddCyclewayForm(
+                            on = {},
+                            element = element,
+                            geometry = pGeom(),
+                            countryInfo = countryInfo,
+                            preferences = preferences,
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val hint = compose.onNodeWithText("ambiguous", substring = true).fetchSemanticsNode()
+        val form = compose.onNodeWithTag("cycleway_street_side_form").fetchSemanticsNode()
+        assertTrue(hint.boundsInRoot.bottom <= form.boundsInRoot.top + 2f)
     }
 
     @Test fun `bare oneway no with two tracks requires full form not blind resurvey`() {

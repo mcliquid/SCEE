@@ -50,6 +50,44 @@ class CyclewayBareSubtagMigrationTest {
         assertEquals("asphalt", tags["cycleway:left:surface"])
     }
 
+    @Test fun `both width migrates to single side when other side is no`() {
+        val original = mapOf(
+            "cycleway" to "track",
+            "cycleway:width" to "1.5",
+            "cycleway:both:width" to "2",
+            "source:cycleway:both:width" to "estimate",
+        )
+        val tags = StringMapChangesBuilder(original)
+        cycleway(Cycleway.NONE to FORWARD, TRACK to FORWARD).applyTo(tags, false)
+        assertNull(tags["cycleway:both:width"])
+        assertNull(tags["cycleway:left:width"])
+        assertEquals("2", tags["cycleway:right:width"])
+    }
+
+    @Test fun `width source on side is not overwritten by bare migration`() {
+        val original = mapOf(
+            "cycleway" to "track",
+            "cycleway:width" to "1.5",
+            "source:cycleway:width" to "laser",
+            "source:cycleway:right:width" to "band",
+        )
+        val tags = StringMapChangesBuilder(original)
+        cycleway(Cycleway.NONE to FORWARD, TRACK to FORWARD).applyTo(tags, false)
+        assertEquals("band", tags["source:cycleway:right:width"])
+    }
+
+    @Test fun `bare subtag removed when side already has same value`() {
+        val original = mapOf(
+            "cycleway" to "track",
+            "cycleway:smoothness" to "good",
+            "cycleway:right:smoothness" to "good",
+        )
+        val tags = StringMapChangesBuilder(original)
+        cycleway(Cycleway.NONE to FORWARD, TRACK to FORWARD).applyTo(tags, false)
+        assertNull(tags["cycleway:smoothness"])
+        assertEquals("good", tags["cycleway:right:smoothness"])
+    }
+
     @Test fun `second identical answer leaves non-check_date tags unchanged`() {
         val original = mapOf("cycleway" to "track", "cycleway:surface" to "asphalt")
         val tags = StringMapChangesBuilder(original)

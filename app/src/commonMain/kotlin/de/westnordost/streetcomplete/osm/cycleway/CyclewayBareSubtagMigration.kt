@@ -1,6 +1,7 @@
 package de.westnordost.streetcomplete.osm.cycleway
 
 import de.westnordost.streetcomplete.osm.Tags
+import de.westnordost.streetcomplete.osm.mergeSides
 import de.westnordost.streetcomplete.osm.oneway.isOneway
 import de.westnordost.streetcomplete.osm.oneway.isReversedOneway
 import de.westnordost.streetcomplete.osm.removeCheckDatesForKey
@@ -67,11 +68,18 @@ private fun migrateOneBareSubtag(
     val targetSides = scope.filter { oldCyclewayType == sideCyclewayValue(tags, it) }
     if (targetSides.isEmpty() || isWidth && targetSides.size != 1) return
 
-    expandBothSubtagToSides(tags, subtag)
+    if (targetSides.size > 1) {
+        expandBothSubtagToSides(tags, subtag)
+    } else {
+        expandBothSubtagToSide(tags, subtag, targetSides.single())
+    }
     var copiedToAnySide = false
     for (side in targetSides) {
         val sideKey = "cycleway:$side:$subtag"
-        if (tags.containsKey(sideKey)) continue
+        if (tags.containsKey(sideKey)) {
+            if (tags[sideKey] == value) copiedToAnySide = true
+            continue
+        }
         tags[sideKey] = value
         copyCheckDates(tags, bareKey, sideKey)
         copiedToAnySide = true
@@ -84,7 +92,10 @@ private fun migrateOneBareSubtag(
         val source = tags["source:cycleway:width"]
         tags.remove("source:cycleway:width")
         if (source != null && targetSides.size == 1) {
-            tags["source:cycleway:${targetSides.single()}:width"] = source
+            val sideSourceKey = "source:cycleway:${targetSides.single()}:width"
+            if (!tags.containsKey(sideSourceKey)) {
+                tags[sideSourceKey] = source
+            }
         }
     }
     mergeEqualSideSubtagsToBoth(tags, subtag)
@@ -101,6 +112,21 @@ private fun bothSidesExplicitNoWithoutSignedSidewalk(tags: Tags): Boolean {
 
 private fun sideCyclewayValue(tags: Map<String, String>, side: String): String? =
     tags["cycleway:$side"] ?: tags["cycleway:both"]
+
+private fun expandBothSubtagToSide(tags: Tags, subtag: String, side: String) {
+    val bothKey = "cycleway:both:$subtag"
+    val bothValue = tags[bothKey] ?: return
+    val sideFullKey = "cycleway:$side:$subtag"
+    if (!tags.containsKey(sideFullKey)) tags[sideFullKey] = bothValue
+    tags.remove(bothKey)
+    for (pattern in checkDateKeyPatterns) {
+        val bothDateKey = pattern.replace("%s", bothKey)
+        val bothDate = tags[bothDateKey] ?: continue
+        val sideDateKey = pattern.replace("%s", sideFullKey)
+        if (!tags.containsKey(sideDateKey)) tags[sideDateKey] = bothDate
+        tags.remove(bothDateKey)
+    }
+}
 
 private fun expandBothSubtagToSides(tags: Tags, subtag: String) {
     val bothKey = "cycleway:both:$subtag"
@@ -138,7 +164,7 @@ private fun mergeEqualSideSubtagsToBoth(tags: Tags, subtag: String) {
   for (pattern in checkDateKeyPatterns) {
         val leftDate = tags[pattern.replace("%s", leftKey)]
         val rightDate = tags[pattern.replace("%s", rightKey)]
-        if (leftDate != null && leftDate != rightDate) return
+        if (leftDate != rightDate) return
     }
     tags.remove(leftKey)
     tags.remove(rightKey)
@@ -149,5 +175,29 @@ private fun mergeEqualSideSubtagsToBoth(tags: Tags, subtag: String) {
         tags.remove(leftDateKey)
         tags.remove(pattern.replace("%s", rightKey))
         if (date != null) tags[pattern.replace("%s", "cycleway:both:$subtag")] = date
+    }
+}
+
+/** Merges equal left/right subtags and their check dates to `cycleway:both:<subtag>`. */
+internal fun mergeCyclewaySubtagSides(tags: Tags, subtag: String) {
+    val leftKey = "cycleway:left:$subtag"
+    val rightKey = "cycleway:right:$subtag"
+    val left = tags[leftKey]
+    val right = tags[rightKey]
+    if (left == null || left != right) return
+    for (pattern in checkDateKeyPatterns) {
+        val leftDate = tags[pattern.replace("%s", leftKey)]
+        val rightDate = tags[pattern.replace("%s", rightKey)]
+        if (leftDate != rightDate) return
+    }
+    tags.mergeSides("cycleway", subtag)
+    val bothKey = "cycleway:both:$subtag"
+    for (pattern in checkDateKeyPatterns) {
+        val leftDateKey = pattern.replace("%s", leftKey)
+        val rightDateKey = pattern.replace("%s", rightKey)
+        val date = tags[leftDateKey] ?: tags[rightDateKey]
+        tags.remove(leftDateKey)
+        tags.remove(rightDateKey)
+        if (date != null) tags[pattern.replace("%s", bothKey)] = date
     }
 }

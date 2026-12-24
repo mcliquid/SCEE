@@ -31,7 +31,7 @@ private val RESURVEY_FILTER_BY_YEARS = listOf(
     """,
     // post_box is in 4 years category so that postbox collection times is asked instead more often
     4 to """
-        amenity ~ clock|post_box|bbq|car_sharing|ticket_validator|bicycle_repair_station|vacuum_cleaner
+        amenity ~ clock|post_box|bbq|car_sharing|ticket_validator|bicycle_repair_station|compressed_air|vacuum_cleaner
         or amenity = bicycle_rental and bicycle_rental = docking_station
         or leisure ~ firepit|fitness_station|picnic_table
         or (leisure = pitch and sport ~ table_tennis|chess|table_soccer|teqball)

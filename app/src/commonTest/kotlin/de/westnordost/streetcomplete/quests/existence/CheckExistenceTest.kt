@@ -10,11 +10,13 @@ import kotlin.test.assertTrue
 
 class CheckExistenceTest {
     private val questType = CheckExistence { element ->
-        when {
-            element.tags["amenity"] == "telephone" -> feature()
-            element.tags["amenity"] == "bicycle_rental" &&
-                element.tags["bicycle_rental"] == "docking_station" -> feature()
-            element.tags["amenity"] == "bench" -> feature()
+        when (element.tags["amenity"]) {
+            "telephone" -> feature()
+            "bicycle_rental" ->
+                if (element.tags["bicycle_rental"] == "docking_station") feature() else null
+            "bench" -> feature()
+            "compressed_air" -> feature()
+            "bicycle_repair_station" -> feature()
             else -> null
         }
     }
@@ -198,6 +200,59 @@ class CheckExistenceTest {
     @Test
     fun isThingWhoseExistenceIsResurveyed() {
         assertTrue(node(tags = mapOf("amenity" to "telephone")).isThingWhoseExistenceIsResurveyed())
+        assertTrue(node(tags = mapOf("amenity" to "compressed_air")).isThingWhoseExistenceIsResurveyed())
         assertFalse(node(tags = mapOf("natural" to "tree")).isThingWhoseExistenceIsResurveyed())
+    }
+
+    private fun oldCompressedAir(extraTags: Map<String, String> = emptyMap()) = node(
+        tags = mapOf("amenity" to "compressed_air") + extraTags,
+        timestamp = nowAsEpochMilliseconds() - millisecondsFor5Years
+    )
+
+    @Test fun `applicable to old compressed air station`() {
+        assertTrue(questType.isApplicableTo(oldCompressedAir()))
+    }
+
+    @Test fun `not applicable to recent compressed air station`() {
+        assertFalse(
+            questType.isApplicableTo(
+                node(
+                    tags = mapOf("amenity" to "compressed_air"),
+                    timestamp = nowAsEpochMilliseconds()
+                )
+            )
+        )
+    }
+
+    @Test fun `not applicable to fuel station tagged with compressed air only as property`() {
+        assertFalse(
+            questType.isApplicableTo(
+                node(
+                    tags = mapOf("amenity" to "fuel", "compressed_air" to "yes"),
+                    timestamp = nowAsEpochMilliseconds() - millisecondsFor5Years
+                )
+            )
+        )
+    }
+
+    @Test fun `not applicable to private compressed air station`() {
+        assertFalse(questType.isApplicableTo(oldCompressedAir(mapOf("access" to "private"))))
+    }
+
+    @Test fun `applicable to old bicycle repair station`() {
+        assertTrue(
+            questType.isApplicableTo(
+                node(
+                    tags = mapOf("amenity" to "bicycle_repair_station"),
+                    timestamp = nowAsEpochMilliseconds() - millisecondsFor5Years
+                )
+            )
+        )
+    }
+
+    @Test fun `compressed air needs feature dictionary match`() {
+        assertFalse(
+            CheckExistence { null }.isApplicableTo(oldCompressedAir())
+        )
     }
 }

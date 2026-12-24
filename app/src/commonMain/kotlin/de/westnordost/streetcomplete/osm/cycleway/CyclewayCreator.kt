@@ -56,6 +56,8 @@ fun Sides<CyclewayAndDirection>.applyTo(tags: Tags, isLeftHandTraffic: Boolean) 
     left?.applyTo(tags, false, isLeftHandTraffic, writeContext)
     right?.applyTo(tags, true, isLeftHandTraffic, writeContext)
 
+    migrateBareCyclewaySubtags(originalTags, tags, isLeftHandTraffic)
+
     restoreAmbiguousOnewayForUnansweredSides(
         originalTags, tags, left, right, isLeftHandTraffic
     )

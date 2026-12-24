@@ -58,18 +58,19 @@ fun Sides<CyclewayAndDirection>.applyTo(tags: Tags, isLeftHandTraffic: Boolean) 
 
     migrateBareCyclewaySubtags(originalTags, tags, isLeftHandTraffic)
 
-    restoreAmbiguousOnewayForUnansweredSides(
+    val preserveBothOneway = restoreAmbiguousOnewayForUnansweredSides(
         originalTags, tags, left, right, isLeftHandTraffic
     )
-    ensureAnsweredCyclewayDirections(tags, left, right, isLeftHandTraffic)
+    removeOrphanOnewayOnNonPhysicalSides(tags)
+    ensureAnsweredCyclewayDirections(tags, left, right, isLeftHandTraffic, preserveBothOneway)
 
     tags.mergeSides("cycleway")
     tags.mergeSides("cycleway", "lane")
-    mergeCyclewayOneway(tags, isLeftHandTraffic)
+    mergeCyclewayOneway(tags, isLeftHandTraffic, preserveBothOneway)
     tags.mergeSides("cycleway", "segregated")
-    tags.mergeSides("cycleway", "surface")
-    tags.mergeSides("cycleway", "smoothness")
-    tags.mergeSides("cycleway", "surface:colour")
+    for (subtag in listOf("surface", "smoothness", "surface:colour")) {
+        mergeCyclewaySubtagSides(tags, subtag)
+    }
     tags.mergeSides("sidewalk", "bicycle")
     tags.mergeSides("sidewalk", "bicycle:signed")
     tags.mergeSides("sidewalk", "oneway:bicycle")
@@ -108,7 +109,8 @@ private fun expandBareTags(tags: Tags, isLeftHandTraffic: Boolean, originalTags:
     val isNoOnewayForCyclists = isNotOnewayForCyclists(tags, isLeftHandTraffic)
     val ambiguousBareNoOneway = originalTags["cycleway:oneway"] == "no" &&
         isOneway(tags) &&
-        !originalTags.containsKey("cycleway:both:oneway")
+        !originalTags.containsKey("cycleway:both:oneway") &&
+        !originalTags["cycleway"].orEmpty().startsWith("opposite")
     if (isNoOnewayForCyclists && !tags.containsKey("oneway:bicycle") && !ambiguousBareNoOneway) {
         tags["oneway:bicycle"] = "no"
     }
@@ -139,8 +141,8 @@ private fun Tags.expandBareTagIntoSide(key: String, suffix: String = "", side: S
     remove("$key$post")
 }
 
-private fun mergeCyclewayOneway(tags: Tags, isLeftHandTraffic: Boolean) {
-    splitAmbiguousCyclewayBothOneway(tags, isLeftHandTraffic)
+private fun mergeCyclewayOneway(tags: Tags, isLeftHandTraffic: Boolean, preserveBothOneway: Boolean) {
+    splitAmbiguousCyclewayBothOneway(tags, isLeftHandTraffic, preserveBothOneway)
     val left = tags["cycleway:left:oneway"]
     val right = tags["cycleway:right:oneway"]
     if (left != null && left == right) {
@@ -158,7 +160,12 @@ private fun mergeCyclewayOneway(tags: Tags, isLeftHandTraffic: Boolean) {
     }
 }
 
-private fun splitAmbiguousCyclewayBothOneway(tags: Tags, isLeftHandTraffic: Boolean) {
+private fun splitAmbiguousCyclewayBothOneway(
+    tags: Tags,
+    isLeftHandTraffic: Boolean,
+    preserveBothOneway: Boolean,
+) {
+    if (preserveBothOneway) return
     val value = tags["cycleway:both:oneway"] ?: return
     val direction = parseCyclewayOnewayTag(value) ?: return
     if (direction == BOTH) return
@@ -176,26 +183,43 @@ private fun restoreAmbiguousOnewayForUnansweredSides(
     answeredLeft: CyclewayAndDirection?,
     answeredRight: CyclewayAndDirection?,
     isLeftHandTraffic: Boolean,
-) {
+): Boolean {
+    var preserveBothOneway = false
     for (isRight in listOf(false, true)) {
         if (isRight && answeredRight != null || !isRight && answeredLeft != null) continue
         val parsed = parseCyclewaySides(originalTags, isLeftHandTraffic) ?: continue
         val side = if (isRight) parsed.right else parsed.left
         if (!isCyclewayDirectionAmbiguous(originalTags, isRight, side, isLeftHandTraffic)) continue
         val sideLabel = if (isRight) "right" else "left"
-        tags.remove("cycleway:$sideLabel:oneway")
-        val sourceKey = when {
-            originalTags.containsKey("cycleway:both:oneway") -> "cycleway:both:oneway"
-            originalTags.containsKey("cycleway:oneway") -> "cycleway:oneway"
-            else -> null
-        }
-        if (sourceKey != null) {
-            tags[sourceKey] = originalTags.getValue(sourceKey)
+        val sideOnewayKey = "cycleway:$sideLabel:oneway"
+        if (originalTags.containsKey(sideOnewayKey)) {
+            tags[sideOnewayKey] = originalTags.getValue(sideOnewayKey)
+        } else {
+            tags.remove(sideOnewayKey)
+            val sourceKey = when {
+                originalTags.containsKey("cycleway:both:oneway") -> "cycleway:both:oneway"
+                originalTags.containsKey("cycleway:oneway") -> "cycleway:oneway"
+                else -> null
+            }
+            if (sourceKey != null) {
+                tags[sourceKey] = originalTags.getValue(sourceKey)
+                if (sourceKey == "cycleway:both:oneway") preserveBothOneway = true
+            }
         }
         val otherAnswered = if (isRight) answeredLeft else answeredRight
         if (otherAnswered != null && isPhysicalCycleway(otherAnswered.cycleway)) {
             val otherSide = if (isRight) "left" else "right"
             tags["cycleway:$otherSide:oneway"] = otherAnswered.direction.onewayValue
+        }
+    }
+    return preserveBothOneway
+}
+
+private fun removeOrphanOnewayOnNonPhysicalSides(tags: Tags) {
+    for (side in listOf("left", "right")) {
+        val cycleway = tags["cycleway:$side"] ?: continue
+        if (cycleway == "no" || cycleway == "separate") {
+            tags.remove("cycleway:$side:oneway")
         }
     }
 }
@@ -205,6 +229,7 @@ private fun ensureAnsweredCyclewayDirections(
     left: CyclewayAndDirection?,
     right: CyclewayAndDirection?,
     isLeftHandTraffic: Boolean,
+    preserveBothOneway: Boolean,
 ) {
     repeat(2) {
         val parsed = parseCyclewaySides(tags.toMap(), isLeftHandTraffic) ?: return
@@ -221,7 +246,7 @@ private fun ensureAnsweredCyclewayDirections(
             }
         }
     }
-    splitAmbiguousCyclewayBothOneway(tags, isLeftHandTraffic)
+    splitAmbiguousCyclewayBothOneway(tags, isLeftHandTraffic, preserveBothOneway)
 }
 
 private fun Sides<CyclewayAndDirection>.applyOnewayNotForCyclists(

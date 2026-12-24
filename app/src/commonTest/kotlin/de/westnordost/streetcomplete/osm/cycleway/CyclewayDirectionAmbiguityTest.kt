@@ -68,6 +68,18 @@ class CyclewayDirectionAmbiguityTest {
         assertNull(tags["cycleway:left:oneway"])
     }
 
+    @Test fun `overlay one-sided answer with both oneway yes keeps shared oneway`() {
+        val original = mapOf(
+            "highway" to "residential",
+            "cycleway:both" to "track",
+            "cycleway:both:oneway" to "yes",
+        )
+        val tags = StringMapChangesBuilder(original)
+        cycleway(null, TRACK to FORWARD).applyTo(tags, false)
+        assertEquals("yes", tags["cycleway:both:oneway"])
+        assertNull(tags["cycleway:left:oneway"])
+    }
+
     @Test fun `oneway road with bare oneway no does not add oneway bicycle no`() {
         val original = mapOf("highway" to "residential", "oneway" to "yes", "cycleway" to "track", "cycleway:oneway" to "no")
         val tags = StringMapChangesBuilder(original)

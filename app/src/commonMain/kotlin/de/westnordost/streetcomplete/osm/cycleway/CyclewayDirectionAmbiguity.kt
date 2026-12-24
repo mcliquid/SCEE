@@ -37,13 +37,13 @@ fun isCyclewayDirectionAmbiguous(
 
     if (sharedDirection == Direction.BOTH) {
         if (tags.containsKey("cycleway:both:oneway")) return false
-        if (tags.containsKey("cycleway")) {
-            val parsed = parseCyclewaySides(tags, isLeftHandTraffic)
-            val hasPhysicalOnBoth = parsed?.left?.cycleway?.let { it !in cyclewaysWithoutDirection } == true
+        val parsed = parseCyclewaySides(tags, isLeftHandTraffic)
+        if (parsed != null) {
+            val hasPhysicalOnBoth = parsed.left?.cycleway?.let { it !in cyclewaysWithoutDirection } == true
                 && parsed.right?.cycleway?.let { it !in cyclewaysWithoutDirection } == true
             if (hasPhysicalOnBoth) return true
         }
-        return tags.containsKey("cycleway")
+        return tags.containsKey("cycleway:oneway") && tags.containsKey("cycleway")
     }
 
     val default = defaultCyclewayDirectionForTags(tags, isRight, isLeftHandTraffic)

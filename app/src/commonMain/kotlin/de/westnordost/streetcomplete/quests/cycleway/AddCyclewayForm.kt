@@ -1,7 +1,12 @@
 package de.westnordost.streetcomplete.quests.cycleway
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -162,26 +167,33 @@ fun AddCyclewayForm(
     }
 
     val content: @Composable () -> Unit = {
-        if (showAmbiguousDirectionHint) {
-            Text(stringResource(Res.string.quest_cycleway_ambiguous_direction_hint))
+        Column(Modifier.fillMaxWidth()) {
+            if (showAmbiguousDirectionHint) {
+                Text(
+                    stringResource(Res.string.quest_cycleway_ambiguous_direction_hint),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 4.dp),
+                )
+            }
+            CyclewayForm(
+                value = cycleways,
+                onValueChanged = {
+                    cycleways = it
+                    selectionMode = CyclewayFormSelectionMode.SELECT
+                },
+                selectionMode = selectionMode,
+                geometryRotation = geometryRotation,
+                mapRotation = LocalMapRotation.current,
+                mapTilt = LocalMapTilt.current,
+                countryInfo = countryInfo,
+                roadDirection = Direction.from(element.tags),
+                lastPicked = lastPicked,
+                enabled = !isDisplayingPrevious,
+                isLeftSideVisible = isLeftSideVisible,
+                isRightSideVisible = isRightSideVisible,
+            )
         }
-        CyclewayForm(
-            value = cycleways,
-            onValueChanged = {
-                cycleways = it
-                selectionMode = CyclewayFormSelectionMode.SELECT
-            },
-            selectionMode = selectionMode,
-            geometryRotation = geometryRotation,
-            mapRotation = LocalMapRotation.current,
-            mapTilt = LocalMapTilt.current,
-            countryInfo = countryInfo,
-            roadDirection = Direction.from(element.tags),
-            lastPicked = lastPicked,
-            enabled = !isDisplayingPrevious,
-            isLeftSideVisible = isLeftSideVisible,
-            isRightSideVisible = isRightSideVisible,
-        )
     }
 
     val questTitle = title ?: stringResource(LocalQuestType.current!!.title)

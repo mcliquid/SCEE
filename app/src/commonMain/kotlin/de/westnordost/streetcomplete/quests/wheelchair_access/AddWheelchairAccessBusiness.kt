@@ -90,7 +90,7 @@ class AddWheelchairAccessBusiness : OsmFilterQuestType<WheelchairAccess>() {
                 "estate_agent", "lawyer", "telecommunication", "educational_institution",
                 "association", "ngo", "it", "accountant", "property_management",
                 "bail_bond_agent", "financial_advisor", "political_party",
-                "private_investigator", "adoption_agency",
+                "private_investigator", "adoption_agency", "union", "charity",
 
                 // name & wheelchair
                 "political_party", "therapist"
@@ -101,7 +101,7 @@ class AddWheelchairAccessBusiness : OsmFilterQuestType<WheelchairAccess>() {
                 "electronics_repair", "key_cutter", "stonemason", "bookbinder",
                 "jeweller", "sailmaker", "watchmaker", "clockmaker",
                 "locksmith",  "window_construction", "signmaker", "upholsterer",
-                "electrician", "boatbuilder",
+                "electrician", "boatbuilder", "confectionery",
 
                 // name & wheelchair
                 "winery"

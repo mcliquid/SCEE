@@ -8,13 +8,9 @@ name: CodeQL
 # repository from "Default" to "Advanced" setup and disable the Default Setup workflow
 # so only this workflow runs (otherwise duplicate/conflicting analyses).
 
+# Automatic runs disabled until CodeQL bundle ≥2.27.8 supports Kotlin 2.5.0 (CI-CODEQL-KOTLIN-25).
+# Re-enable push/pull_request triggers after a successful manual workflow_dispatch on SCEE-mc.
 on:
-  push:
-    branches:
-      - "SCEE-mc"
-  pull_request:
-    branches:
-      - "SCEE-mc"
   workflow_dispatch:
 
 permissions:

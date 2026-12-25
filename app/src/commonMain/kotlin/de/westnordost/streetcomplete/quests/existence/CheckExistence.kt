@@ -22,6 +22,26 @@ import de.westnordost.streetcomplete.ui.common.quest.QuestForm
 import de.westnordost.streetcomplete.util.ktx.containsAll
 import org.jetbrains.compose.resources.stringResource
 
+/** Answering "no" deletes the whole node, regardless of what else is mapped on it. So, this excludes
+ *  nodes with a tag that constitutes a feature on its own. Tags that just describe the feature (e.g.
+ *  operator, fee, drinking_water, indoor) must not be listed here.
+ *
+ *  man_made and waterway are missing because water taps etc. are tagged with these.
+ *
+ *  small_craft_facility and bunker_station are the nautical tags for the same boating facility. */
+private val IS_NO_OTHER_FEATURE = listOf(
+    "addr:housenumber", "advertising", "aerialway", "aeroway", "amenity", "animal", "attraction",
+    "barrier", "boundary", "bridge:support", "building", "cemetery", "climbing", "club", "craft",
+    "crossing", "cycleway", "disc_golf", "education", "emergency", "entrance", "ford", "golf",
+    "healthcare", "highway", "historic", "junction", "landuse", "leisure", "manhole", "marker",
+    "military", "natural", "noexit", "office", "pipeline", "piste:takeoff", "place", "playground",
+    "police", "polling_station", "power", "public_transport", "railway", "roller_coaster", "shop",
+    "telecom", "tourism", "traffic_calming", "traffic_sign",
+).joinToString(" and ") { "!$it" } + """
+    and (!seamark:type or seamark:type ~ small_craft_facility|bunker_station)
+    and seamark:small_craft_facility:category !~ .*;.*
+"""
+
 /** map of interval in years to resurvey elements with the given tags */
 private val RESURVEY_FILTER_BY_YEARS = listOf(
     2 to """
@@ -50,11 +70,26 @@ private val RESURVEY_FILTER_BY_YEARS = listOf(
             and !highway
         )
     """,
+    // boat fuel stations for which it is known whether they have a name are places:
+    // CheckShopExistence asks about these
     6 to """
         amenity ~ bench|lounger|waste_basket|toilets|shower|drinking_water|baby_hatch|luggage_locker|water_point|water_tap|sanitary_dump_station|charging_station
         or amenity = recycling and recycling_type = container
         or man_made = planter
-        or water_way ~ sanitary_dump_station|water_point|fuel
+        or (
+            (man_made = water_tap or waterway = water_point)
+            and (!man_made or man_made = water_tap)
+            and (!waterway or waterway = water_point)
+            and $IS_NO_OTHER_FEATURE
+        )
+        or (
+            (
+                waterway = sanitary_dump_station
+                or waterway = fuel and !name and !brand and noname != yes and name:signed != no
+            )
+            and !man_made
+            and $IS_NO_OTHER_FEATURE
+        )
     """,
     // bicycle parkings, motorcycle parkings have capacity quests asked every few years already, so
     // if it's gone now, it will be noticed that way. But some users disable this quests as spammy

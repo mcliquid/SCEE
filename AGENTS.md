@@ -13,6 +13,8 @@ streetcomplete/StreetComplete#7445, StreetComplete #7445 oder nackte
 #Nummern. Beschreibe den Inhalt in Worten, zum Beispiel
 "Merge upstream NSI preset changes".
 
+In PR-Beschreibungen, Issue-Texten und GitHub-Kommentaren im Fork **keine** KI-Werbe-Fußzeilen (z. B. „Generated with Claude Code“, Links zu claude.com/claude-code, vergleichbare Tool-Boilerplate). `Co-Authored-By`-Trailer in **Commits** nur setzen, wenn eine Aufgabe sie ausdrücklich vorgibt.
+
 Setze für Git einen commit-msg- und einen pre-push-Hook um. Blockiere
 Upstream-Verweise und #Nummern in eigenen neuen Commit-Nachrichten.
 Veröffentliche keine neuen Original-Upstream-SHAs auf GitHub (Squash vom

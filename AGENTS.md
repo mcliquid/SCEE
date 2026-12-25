@@ -13,7 +13,7 @@ streetcomplete/StreetComplete#7445, StreetComplete #7445 oder nackte
 #Nummern. Beschreibe den Inhalt in Worten, zum Beispiel
 "Merge upstream NSI preset changes".
 
-In PR-Beschreibungen, Issue-Texten und GitHub-Kommentaren im Fork **keine** KI-Werbe-Fußzeilen (z. B. „Generated with Claude Code“, Links zu claude.com/claude-code, vergleichbare Tool-Boilerplate). `Co-Authored-By`-Trailer in **Commits** nur setzen, wenn eine Aufgabe sie ausdrücklich vorgibt.
+Keine KI-Zuschreibung in Metadaten des Forks (Claude, Cursor, Codex, ChatGPT und vergleichbare Werkzeuge gleichermaßen): in **Commit-Nachrichten** keine `Co-Authored-By`- oder andere Trailer für KI-„Mitautoren“; in **Issues, PRs, Kommentaren und Release Notes** keine Werbehinweise, Tool-Fußzeilen oder automatisch erzeugten KI-Signaturen (z. B. „Generated with …“, Links zu Anbieter-Landingpages). Die normale Git-**Autorenschaft** (`Author`/`Committer`, menschliche Co-Autoren) bleibt unverändert. Bereits veröffentlichte Commits und Historie **nicht** nachträglich umschreiben.
 
 Setze für Git einen commit-msg- und einen pre-push-Hook um. Blockiere
 Upstream-Verweise und #Nummern in eigenen neuen Commit-Nachrichten.

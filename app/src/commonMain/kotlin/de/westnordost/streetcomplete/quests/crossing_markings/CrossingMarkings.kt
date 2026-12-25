@@ -79,6 +79,11 @@ enum class CrossingMarkings(
         imageRes = Res.drawable.crossing_markings_ladder_paired,
         titleRes = Res.string.quest_crossing_marking_value_ladder_paired
     ),
+    LINES_PAIRED(
+        osmValue = "lines:paired",
+        imageRes = Res.drawable.crossing_markings_lines_paired,
+        titleRes = Res.string.quest_crossing_marking_value_lines_paired
+    ),
     PICTOGRAMS(
         osmValue = "pictograms",
         imageRes = Res.drawable.crossing_markings_pictograms,

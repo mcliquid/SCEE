@@ -27,6 +27,7 @@ internal fun CrossingMarkings.toAndroidDrawableRes(): Int = when (this) {
     CrossingMarkings.ZEBRA_BICOLOUR -> R.drawable.crossing_markings_zebra_bicolour
     CrossingMarkings.ZEBRA_DOUBLE -> R.drawable.crossing_markings_zebra_double
     CrossingMarkings.LADDER_PAIRED -> R.drawable.crossing_markings_ladder_paired
+    CrossingMarkings.LINES_PAIRED -> R.drawable.crossing_markings_lines_paired
     CrossingMarkings.PICTOGRAMS -> R.drawable.crossing_markings_pictograms
     CrossingMarkings.YES -> error("no drawable for $this")
 }

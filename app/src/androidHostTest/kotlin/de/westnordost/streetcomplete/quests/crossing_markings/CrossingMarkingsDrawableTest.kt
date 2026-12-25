@@ -27,7 +27,7 @@ class CrossingMarkingsDrawableTest {
             .filter { it.extension == "xml" && it.name.startsWith("crossing_markings") }
             .map { it.nameWithoutExtension }
             .toSet()
-        assertEquals(20, packagedNames.size, "unexpected crossing_markings drawable count: $packagedNames")
+        assertEquals(22, packagedNames.size, "unexpected crossing_markings drawable count: $packagedNames")
 
         val drawableRef = Regex("""@drawable/(crossing_markings[a-z0-9_]*)""")
         for (name in packagedNames) {

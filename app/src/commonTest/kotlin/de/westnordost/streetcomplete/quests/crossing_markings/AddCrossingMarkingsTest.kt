@@ -156,6 +156,31 @@ class AddCrossingMarkingsTest {
         }
     }
 
+    @Test fun `paired lines can be selected and are tagged as documented`() {
+        val pairedLines = CrossingMarkings.entries.singleOrNull { it.osmValue == "lines:paired" }
+        assertNotNull(pairedLines, "no answer option for lines:paired")
+        val questType = questType(extended = true)
+        val before = mapOf("highway" to "crossing", "crossing" to "marked", "tactile_paving" to "yes")
+        assertEquals(1, questType.getApplicableElements(TestMapDataWithGeometry(listOf(node(tags = before)))).count())
+        assertEquals(
+            setOf(StringMapEntryAdd("crossing:markings", "lines:paired")),
+            questType.answerAppliedTo(setOf(pairedLines), before)
+        )
+        assertEquals(
+            setOf(StringMapEntryAdd("crossing:markings", "lines:paired;surface")),
+            questType.answerAppliedTo(setOf(CrossingMarkings.SURFACE, pairedLines), before)
+        )
+        assertEquals(
+            setOf(
+                StringMapEntryAdd("crossing:markings", "lines:paired"),
+                StringMapEntryModify("crossing", "zebra", "marked")
+            ),
+            questType.answerAppliedTo(setOf(pairedLines), mapOf("highway" to "crossing", "crossing" to "zebra"))
+        )
+        val after = node(tags = before + ("crossing:markings" to "lines:paired"))
+        assertEquals(0, questType.getApplicableElements(TestMapDataWithGeometry(listOf(after))).count())
+    }
+
     @Test fun `apply non-zebra markings replaces crossing=zebra with marked`() {
         val questType = questType()
         assertEquals(

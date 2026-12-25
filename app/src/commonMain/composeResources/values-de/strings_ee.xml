@@ -563,6 +563,7 @@
     <string name="quest_crossing_marking_value_zebra_paired">Zebrastreifen gepaart</string>
     <string name="quest_crossing_marking_value_zebra_bicolour">Zebrastreifen zweifarbig</string>
     <string name="quest_crossing_marking_value_ladder_paired">Leiter gepaart</string>
+    <string name="quest_crossing_marking_value_lines_paired">Linien gepaart</string>
     <string name="quest_crossing_marking_value_zebra_dots">Zebrastreifen + Punkte</string>
     <string name="quest_crossing_marking_value_pictograms">Piktogramme</string>
     <string name="quest_crossing_markings_colour_title">Welche Farben haben die Markierungen dieses Fahrradübergangs?</string>

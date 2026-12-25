@@ -636,6 +636,7 @@
     <string name="quest_crossing_marking_value_zebra_bicolour">Zebra bicolour</string>
     <string name="quest_crossing_marking_value_zebra_double">Zebra double</string>
     <string name="quest_crossing_marking_value_ladder_paired">Ladder paired</string>
+    <string name="quest_crossing_marking_value_lines_paired">Lines paired</string>
     <string name="quest_crossing_marking_value_zebra_dots">Zebra + dots</string>
     <string name="quest_crossing_marking_value_pictograms">Pictograms</string>
     <string name="quest_crossing_markings_colour_title">What colours are the markings of this bicycle crossing?</string>

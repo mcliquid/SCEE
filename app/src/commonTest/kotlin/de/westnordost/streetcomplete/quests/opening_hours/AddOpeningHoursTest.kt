@@ -14,6 +14,7 @@ import de.westnordost.streetcomplete.osm.opening_hours.Weekdays
 import de.westnordost.streetcomplete.osm.toCheckDate
 import de.westnordost.streetcomplete.quests.answerApplied
 import de.westnordost.streetcomplete.quests.answerAppliedTo
+import de.westnordost.streetcomplete.quests.contract.answeredTags
 import de.westnordost.streetcomplete.testutils.inMemoryPrefs
 import de.westnordost.streetcomplete.testutils.node
 import de.westnordost.streetcomplete.util.ktx.nowAsEpochMilliseconds
@@ -416,5 +417,55 @@ class AddOpeningHoursTest {
                 timestamp = nowAsEpochMilliseconds() - millisecondsFor400Days
             )
         ))
+    }
+
+    @Test fun `applicable to named union and charity offices and confectioners`() {
+        for (tag in listOf("office" to "union", "office" to "charity", "craft" to "confectionery")) {
+            assertTrue(questType.isApplicableTo(node(tags = mapOf(tag, "name" to "X"))), "$tag")
+            assertTrue(questType.isApplicableTo(node(tags = mapOf(tag, "brand" to "X"))), "$tag")
+            assertFalse(questType.isApplicableTo(node(tags = mapOf(tag))), "$tag without name")
+            assertFalse(questType.isApplicableTo(node(tags = mapOf(tag, "name" to "X", "access" to "private"))), "$tag private")
+            assertFalse(questType.isApplicableTo(node(tags = mapOf(tag, "name" to "X", "opening_hours:signed" to "no"))), "$tag unsigned")
+            assertFalse(questType.isApplicableTo(node(
+                tags = mapOf(tag, "name" to "X", "opening_hours" to "Mo-Fr 09:00-17:00"),
+                timestamp = nowAsEpochMilliseconds()
+            )), "$tag answered")
+        }
+    }
+
+    @Test fun `answering for union and charity offices and confectioners silences the quest and keeps other tags`() {
+        for (tag in listOf("office" to "union", "office" to "charity", "craft" to "confectionery")) {
+            val before = mapOf(tag, "name" to "X", "wheelchair" to "no")
+            assertTrue(questType.isApplicableTo(node(tags = before)), "$tag")
+            assertEquals(
+                before + mapOf("opening_hours" to "24/7", "check_date:opening_hours" to nowAsCheckDateString()),
+                questType.answeredTags(AlwaysOpen, before)
+            )
+            for (answer in listOf(AlwaysOpen, NoOpeningHoursSign)) {
+                val after = questType.answeredTags(answer, before)
+                assertFalse(questType.isApplicableTo(node(tags = after, timestamp = nowAsEpochMilliseconds())), "$tag $answer")
+            }
+        }
+    }
+
+    // these have event or training times, are often not open to visitors or were deliberately left out
+    @Test fun `not applicable to places without regular opening hours`() {
+        for (tag in listOf(
+            "amenity" to "arts_centre", "amenity" to "events_venue", "amenity" to "exhibition_centre",
+            "amenity" to "theatre", "amenity" to "dojo", "amenity" to "social_centre",
+            "leisure" to "dance", "leisure" to "sports_centre",
+            "office" to "foundation", "office" to "vacant", "craft" to "winery",
+        )) {
+            assertFalse(questType.isApplicableTo(node(tags = mapOf(tag, "name" to "X"))), "$tag")
+        }
+    }
+
+    @Test fun `previously supported places stay applicable`() {
+        for (tag in listOf(
+            "shop" to "bakery", "amenity" to "restaurant", "amenity" to "public_bath", "amenity" to "boat_rental",
+            "office" to "association", "office" to "ngo", "office" to "adoption_agency", "craft" to "carpenter", "craft" to "boatbuilder",
+        )) {
+            assertTrue(questType.isApplicableTo(node(tags = mapOf(tag, "name" to "X"))), "$tag")
+        }
     }
 }

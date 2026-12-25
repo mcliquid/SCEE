@@ -21,6 +21,12 @@ class AddWheelchairAccessBusinessTest {
         "leisure" to "dance",
     )
 
+    @Test fun `applicable to union and charity offices and confectioners`() = assertAsked(
+        "office" to "union",
+        "office" to "charity",
+        "craft" to "confectionery",
+    )
+
     private fun assertAsked(vararg places: Pair<String, String>) {
         for (place in places) {
             val tags = mapOf(place, "name" to "X", "opening_hours" to "24/7")

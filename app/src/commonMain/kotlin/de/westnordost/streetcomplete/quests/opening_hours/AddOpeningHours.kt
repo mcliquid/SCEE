@@ -106,7 +106,7 @@ mapOf(
         "estate_agent", "lawyer", "telecommunication", "educational_institution",
         "association", "ngo", "it", "accountant", "property_management",
         "bail_bond_agent", "financial_advisor", "political_party",
-        "private_investigator", "adoption_agency",
+        "private_investigator", "adoption_agency", "union", "charity",
     ),
     "craft" to arrayOf(
         // common
@@ -114,7 +114,7 @@ mapOf(
         "electronics_repair", "key_cutter", "stonemason", "bookbinder",
         "jeweller", "sailmaker", "watchmaker", "clockmaker",
         "locksmith",  "window_construction", "signmaker", "upholsterer",
-        "electrician", "boatbuilder",
+        "electrician", "boatbuilder", "confectionery",
     ),
     "healthcare" to arrayOf(
         // common

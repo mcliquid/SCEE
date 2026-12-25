@@ -57,6 +57,9 @@ class AddWheelchairAccessBusiness : OsmFilterQuestType<WheelchairAccess>() {
                 "place_of_worship",                               // religious
                 "hospital",                                       // health care
                 "brothel", "gambling", "love_hotel", "stripclub", // bad stuff
+                "events_venue", "exhibition_centre",              // events
+                "public_bath", "dojo",                            // bathing, sport
+                "social_centre",                                  // social
             ),
             "tourism" to arrayOf(
                 // common
@@ -78,7 +81,7 @@ class AddWheelchairAccessBusiness : OsmFilterQuestType<WheelchairAccess>() {
                 "indoor_play",
 
                 // name & wheelchair
-                "sports_centre", "stadium"
+                "sports_centre", "stadium", "dance"
             ),
             "office" to arrayOf(
                 // common (AddPlaceName has catchall)

@@ -69,6 +69,7 @@ import de.westnordost.streetcomplete.util.ktx.geometryType
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import de.westnordost.streetcomplete.util.platform.PlatformToaster
 
 /** Container in which all quest forms are housed.
  *
@@ -104,6 +105,8 @@ fun <T> OsmQuestFormContainer(
 ) {
     val center = geometry.center
     val countryInfo = rememberCountryInfo(center)
+    val toaster: PlatformToaster = koinInject()
+    val noChangeText = stringResource(Res.string.quest_answer_no_change)
 
     var confirmSplitWay by remember { mutableStateOf(false) }
     var confirmMoveNode by remember { mutableStateOf(false) }
@@ -146,6 +149,8 @@ fun <T> OsmQuestFormContainer(
                 val changes = changesBuilder.create()
                 val tagsAction = updateElementTagsActionOrNull(element, changes)
                 if (tagsAction == null) {
+                    // e.g. someone else already added the information
+                    toaster.show(noChangeText)
                     onDismiss()
                     return
                 }

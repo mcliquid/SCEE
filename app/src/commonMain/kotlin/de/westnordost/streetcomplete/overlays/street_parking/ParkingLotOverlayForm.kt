@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import de.westnordost.streetcomplete.data.meta.CountryInfo
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.UpdateElementTagsAction
-import de.westnordost.streetcomplete.data.osm.edits.update_tags.createChanges
 import de.westnordost.streetcomplete.data.osm.geometry.ElementGeometry
 import de.westnordost.streetcomplete.data.osm.mapdata.Element
 import de.westnordost.streetcomplete.data.osm.osmquests.OsmElementQuestType
@@ -77,9 +76,8 @@ fun ParkingLotOverlayForm(
             questElement = element,
             geometry = geometry,
             countryInfo = countryInfo,
-        ) { newTags ->
-            val changes = newTags.createChanges(element.tags).create()
-            if (!changes.isEmpty()) on(Edit(UpdateElementTagsAction(element, changes)))
+        ) { changes ->
+            if (element.tags.toMutableMap().also { changes.applyTo(it) } != element.tags) on(Edit(UpdateElementTagsAction(element, changes)))
         }
         return
     }

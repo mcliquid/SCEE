@@ -20,7 +20,6 @@ import de.westnordost.streetcomplete.data.osm.edits.update_tags.updateElementTag
 import de.westnordost.streetcomplete.data.poi_photo_ai.mergePhotoTagReviewRespectingForm
 import de.westnordost.streetcomplete.data.poi_photo_ai.photoTagsAfterCategoryChange
 import de.westnordost.streetcomplete.data.poi_photo_ai.photoTagPlacesExtraSummaryTags
-import de.westnordost.streetcomplete.data.poi_photo_ai.photoTagReviewTagChanges
 import de.westnordost.streetcomplete.data.osm.geometry.ElementGeometry
 import de.westnordost.streetcomplete.data.osm.mapdata.Element
 import de.westnordost.streetcomplete.data.overlays.Edit
@@ -215,23 +214,16 @@ internal fun placesOverlayFormTags(
                 element = element,
                 baseTags = { mergePhotoTagReviewRespectingForm(placesFormTags(), photoTagReviewBase, photoTagDraft) },
                 defaultPin = geometry.center,
+                onSubmitExisting = { freshElement, changes ->
+                    photoFlowOpenedAt = kotlin.time.Clock.System.now().toEpochMilliseconds()
+                    showPhotoFlow = false
+                    updateElementTagsActionOrNull(freshElement, changes)?.let { on(Edit(it)) }
+                },
                 onApplyTags = { reviewBase, result ->
                     photoFlowOpenedAt = kotlin.time.Clock.System.now().toEpochMilliseconds()
                     showPhotoFlow = false
-                    if (element != null) {
-                        val changes = if (reviewBase.isEmpty()) {
-                            result.createChanges(element.tags).create()
-                        } else {
-                            photoTagReviewTagChanges(element.tags, reviewBase, result)
-                        }
-                        updateElementTagsActionOrNull(element, changes)?.let { on(Edit(it)) }
-                    } else if (reviewBase.isEmpty()) {
-                        photoTagReviewBase = emptyMap()
-                        photoTagDraft = result
-                    } else {
-                        photoTagReviewBase = reviewBase
-                        photoTagDraft = result
-                    }
+                    photoTagReviewBase = reviewBase
+                    photoTagDraft = result
                 },
             ),
             countryInfo = countryInfo,

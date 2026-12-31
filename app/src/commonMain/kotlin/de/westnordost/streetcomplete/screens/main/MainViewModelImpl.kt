@@ -29,6 +29,7 @@ import de.westnordost.streetcomplete.data.quest.Quest
 import de.westnordost.streetcomplete.data.quest.QuestType
 import de.westnordost.streetcomplete.data.quest.QuestTypeRegistry
 import de.westnordost.streetcomplete.data.upload.UploadController
+import de.westnordost.streetcomplete.data.upload.DiscardedEdits
 import de.westnordost.streetcomplete.data.upload.UploadProgressSource
 import de.westnordost.streetcomplete.data.user.UserLoginSource
 import de.westnordost.streetcomplete.data.user.statistics.StatisticsSource
@@ -71,6 +72,7 @@ class MainViewModelImpl(
     private val errorReportBuilder: ErrorReportBuilder,
     private val uploadController: UploadController,
     private val uploadProgressSource: UploadProgressSource,
+    override val discardedEdits: DiscardedEdits,
     private val downloadController: DownloadController,
     private val downloadProgressSource: DownloadProgressSource,
     private val userLoginSource: UserLoginSource,

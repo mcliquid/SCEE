@@ -22,6 +22,8 @@ import de.westnordost.osmfeatures.FeatureDictionary
 import de.westnordost.streetcomplete.data.meta.CountryInfo
 import de.westnordost.streetcomplete.data.osm.edits.create.CreateNodeAction
 import de.westnordost.streetcomplete.data.osm.edits.MapDataWithEditsSource
+import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapChanges
+import de.westnordost.streetcomplete.data.osm.edits.update_tags.createChanges
 import de.westnordost.streetcomplete.data.osm.mapdata.ElementType
 import de.westnordost.streetcomplete.data.osm.mapdata.Node
 import de.westnordost.streetcomplete.data.osm.mapdata.Element
@@ -30,6 +32,7 @@ import de.westnordost.streetcomplete.data.osm.mapdata.LatLon
 import de.westnordost.streetcomplete.data.poi_photo_ai.PhotoTagProposalEngine
 import de.westnordost.streetcomplete.data.poi_photo_ai.PhotoTagResponse
 import de.westnordost.streetcomplete.data.poi_photo_ai.PhotoTagTargetLoadState
+import de.westnordost.streetcomplete.data.poi_photo_ai.TagEditorDraft
 import de.westnordost.streetcomplete.data.poi_photo_ai.nearestPhotoTagPlaceAt
 import de.westnordost.streetcomplete.data.poi_photo_ai.photoTagDownloadBbox
 import de.westnordost.streetcomplete.data.poi_photo_ai.photoTagMatchHintsFromTags
@@ -48,13 +51,17 @@ import de.westnordost.streetcomplete.resources.poi_photo_ai_anchor_pin
 import de.westnordost.streetcomplete.resources.poi_photo_ai_placement_pin
 import de.westnordost.streetcomplete.util.math.distanceTo
 import de.westnordost.streetcomplete.resources.poi_photo_ai_placement_rejected
+import de.westnordost.streetcomplete.resources.poi_photo_ai_object_deleted
+import de.westnordost.streetcomplete.resources.poi_photo_ai_object_no_place
 import de.westnordost.streetcomplete.resources.poi_photo_ai_stale_tags
 import de.westnordost.streetcomplete.resources.Res
 import de.westnordost.streetcomplete.resources.poi_photo_ai_poi_pick
 import de.westnordost.streetcomplete.resources.poi_photo_ai_screen_title
 import de.westnordost.streetcomplete.screens.main.bottom_sheet.EditTagsForm
+import de.westnordost.streetcomplete.osm.places.isPlaceOrDisusedPlace
 import de.westnordost.streetcomplete.screens.settings.PhotoTagAiImagePickerType
 import de.westnordost.streetcomplete.ui.common.NonPredictiveBackHandler
+import de.westnordost.streetcomplete.ui.common.ToastPopup
 import de.westnordost.streetcomplete.ui.common.bottom_sheet.BottomSheetFormScaffold
 import de.westnordost.streetcomplete.ui.common.FloatingOkButton
 import io.github.vinceglb.filekit.dialogs.openFilePicker
@@ -66,6 +73,7 @@ import de.westnordost.streetcomplete.resources.poi_photo_ai_abort_analysis_title
 import de.westnordost.streetcomplete.resources.short_no_answer_on_button
 import de.westnordost.streetcomplete.ui.util.photo.rememberHasCamera
 import de.westnordost.streetcomplete.ui.util.photo.rememberTakePhotoLauncher
+import de.westnordost.streetcomplete.util.ktx.copy
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.cacheDir
@@ -76,6 +84,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.time.Duration.Companion.seconds
 
 internal enum class PhotoTagPhotoBackAction { LeaveScreen, EndSession }
 
@@ -105,7 +114,7 @@ sealed interface PhotoTagHost {
         val onRetainMapPositionOnClose: () -> Unit = {},
         val onSetMapMarkers: (Iterable<Marker>?) -> Unit = {},
         val lastMapClick: () -> MapClick? = { null },
-        val onSubmitExisting: (Element, Map<String, String>, () -> Unit) -> Unit,
+        val onSubmitExisting: (Element, StringMapChanges, () -> Unit) -> Unit,
         val onSubmitNew: (CreateNodeAction, () -> Unit) -> Unit,
     ) : PhotoTagHost {
         override val ownerId = "map"
@@ -121,11 +130,24 @@ sealed interface PhotoTagHost {
         val element: Element?,
         val baseTags: () -> Map<String, String>,
         val defaultPin: LatLon?,
+        /** Submits the changes to an existing place, passed as it currently is in OSM */
+        val onSubmitExisting: (Element, StringMapChanges) -> Unit,
+        /** Passes back the tags for a new place */
         val onApplyTags: (reviewBase: Map<String, String>, result: Map<String, String>) -> Unit,
     ) : PhotoTagHost {
         override val ownerId = when (element) {
             null -> "place:new"
             else -> "place:${element.type}/${element.id}"
+        }
+
+        /** [osTags], except that tags changed both in the form and in OSM still have the value the
+         *  form was opened with. So, if this is not the same as [osTags], there are conflicts. */
+        internal fun conflictBase(osTags: Map<String, String>): Map<String, String> {
+            val openedWith = element?.tags ?: return osTags
+            val formDraft = TagEditorDraft(baseTags(), openedWith)
+            formDraft.rebase(osTags)
+            val conflicts = formDraft.osConflicts.keys
+            return osTags - conflicts + openedWith.filterKeys { it in conflicts }
         }
     }
 
@@ -133,7 +155,7 @@ sealed interface PhotoTagHost {
         val element: Element,
         val baseTags: () -> Map<String, String>,
         val onApplyTags: (reviewBase: Map<String, String>, result: Map<String, String>) -> Unit,
-        val onRebaseForOsUpdate: (snapshot: Map<String, String>, fresh: Map<String, String>) -> Unit = { _, _ -> },
+        val onRebaseForOsUpdate: (fresh: Map<String, String>) -> Unit = {},
     ) : PhotoTagHost {
         override val ownerId = "editor:${element.type}/${element.id}"
 
@@ -197,6 +219,8 @@ fun PhotoTagForm(
     var confirmAbortAnalysis by remember { mutableStateOf<(() -> Unit)?>(null) }
     var editTagsDraft by remember { mutableStateOf<Map<String, String>?>(null) }
     var staleTagsMessage by remember { mutableStateOf(false) }
+    var showObjectDeleted by remember { mutableStateOf(false) }
+    var showNoPlaceAnymore by remember { mutableStateOf(false) }
     val hasCamera = rememberHasCamera()
     var triedCamera by remember { mutableStateOf(false) }
 
@@ -279,19 +303,41 @@ fun PhotoTagForm(
         return element to pin
     }
 
+    /** Whether an existing object was selected that is gone now. It must not be mistaken for a new place. */
+    fun isTargetMissing(): Boolean = when (host) {
+        is PhotoTagHost.MapSurvey ->
+            session.entry(session.poiIndex.coerceAtLeast(0)).targetKeyId != null && resolveTarget().first == null
+        is PhotoTagHost.Places -> host.element != null && mapData.get(host.element.type, host.element.id) == null
+        is PhotoTagHost.Editor -> host.element.id != 0L && mapData.get(host.element.type, host.element.id) == null
+    }
+
+    /** On the map, the user can select another target. */
+    fun onTargetMissing() {
+        showObjectDeleted = true
+        if (host is PhotoTagHost.MapSurvey) session.step = PhotoTagFlowStep.Target
+    }
+
+    fun checkStillPlace(before: Map<String, String>, fresh: Element) {
+        showNoPlaceAnymore = !fresh.isPlaceOrDisusedPlace() && fresh.copy(tags = before).isPlaceOrDisusedPlace()
+    }
+
     fun persistTarget(choice: PhotoTagTargetChoice) {
         val idx = session.poiIndex.coerceAtLeast(0)
         val e = session.entry(idx)
         val keptChoices = e.choices
         session.entries[idx] = when (choice) {
             is PhotoTagTargetChoice.Existing -> {
-                val el = mapData.get(choice.key.type, choice.key.id)
+                val el = viewModel.element(choice.key)
+                if (el == null) {
+                    onTargetMissing()
+                    return
+                }
                 e.copy(
                     targetKeyType = choice.key.type.name,
                     targetKeyId = choice.key.id,
                     newPinLat = choice.pin?.latitude,
                     newPinLon = choice.pin?.longitude,
-                    reviewBaseTags = el?.tags ?: emptyMap(),
+                    reviewBaseTags = el.tags,
                     replace = null,
                     choices = keptChoices,
                     targetResolved = true,
@@ -517,8 +563,7 @@ fun PhotoTagForm(
                     },
                     onSelectCandidate = { c ->
                         session.pendingNewPlacement.remove(idx)
-                        val el = viewModel.element(c.key)
-                        if (el != null) persistTarget(PhotoTagTargetChoice.Existing(c.key, c.position))
+                        persistTarget(PhotoTagTargetChoice.Existing(c.key, c.position))
                     },
                     onCreateNew = {
                         val pin = targetResult?.newPoiPin ?: return@PhotoTagTargetSheet
@@ -541,7 +586,7 @@ fun PhotoTagForm(
                                 targetKeyType = null,
                                 targetKeyId = null,
                                 targetResolved = false,
-                                reviewBaseTags = emptyMap(),
+                                reviewBaseTags = null,
                                 replace = null,
                             )
                             session.focusedAnchors.remove(idx)
@@ -572,9 +617,13 @@ fun PhotoTagForm(
             if (host is PhotoTagHost.MapSurvey && !entry.targetResolved) {
                 LaunchedEffect(idx) { session.step = PhotoTagFlowStep.Target }
             }
+            val targetMissing = host is PhotoTagHost.MapSurvey && entry.targetResolved && !entry.saved && isTargetMissing()
+            if (targetMissing) {
+                LaunchedEffect(idx) { onTargetMissing() }
+            }
             val (resolvedEl, _) = if (host is PhotoTagHost.MapSurvey) resolveTarget() else null to null
             LaunchedEffect(idx, host.ownerId, resolvedEl?.type, resolvedEl?.id) {
-                if (entry.reviewBaseTags.isNotEmpty()) return@LaunchedEffect
+                if (entry.reviewBaseTags != null) return@LaunchedEffect
                 val snapshot = when (host) {
                     is PhotoTagHost.Editor -> host.element.tags
                     is PhotoTagHost.Places -> host.element?.tags
@@ -584,8 +633,7 @@ fun PhotoTagForm(
             }
             val originalTags = when (host) {
                 is PhotoTagHost.Editor, is PhotoTagHost.Places, is PhotoTagHost.MapSurvey -> {
-                    val rb = entry.reviewBaseTags
-                    if (rb.isNotEmpty()) rb else when (host) {
+                    entry.reviewBaseTags ?: when (host) {
                         is PhotoTagHost.Editor -> host.element.tags
                         is PhotoTagHost.Places -> host.element?.tags ?: emptyMap()
                         is PhotoTagHost.MapSurvey -> resolvedEl?.tags ?: emptyMap()
@@ -594,10 +642,11 @@ fun PhotoTagForm(
             }
             val base = when (host) {
                 is PhotoTagHost.Editor -> host.baseTags()
-                is PhotoTagHost.Places -> host.baseTags()
+                is PhotoTagHost.Places -> host.element
+                    ?.let { rebasePhotoTagDraftAfterOsUpdate(it.tags, originalTags, host.baseTags()) }
+                    ?: host.baseTags()
                 is PhotoTagHost.MapSurvey -> {
-                    val rb = entry.reviewBaseTags
-                    if (rb.isNotEmpty()) rb else resolvedEl?.tags ?: emptyMap()
+                    entry.reviewBaseTags ?: resolvedEl?.tags ?: emptyMap()
                 }
             }
             val proposals = engine.buildProposals(session.response!!, idx, base, countryCode = countryInfo.countryCode).rows
@@ -671,8 +720,11 @@ fun PhotoTagForm(
                         session.entries[idx] = e.copy(choices = e.choices + (id to ticked))
                     },
                     onOpenTagsEditor = {
+                        if (isTargetMissing()) onTargetMissing()
+                        else {
                         editTagsDraft = review.result
                         session.step = PhotoTagFlowStep.EditTags
+                        }
                     },
                     onSave = { },
                     uncertainTaginfoCounts = uncertainTaginfoCounts,
@@ -680,21 +732,22 @@ fun PhotoTagForm(
                 },
                 fab = {
                     FloatingOkButton(
-                        visible = !entry.saved && review.canSave && (host !is PhotoTagHost.MapSurvey || entry.targetResolved),
+                        visible = !entry.saved && !targetMissing && review.canSave && (host !is PhotoTagHost.MapSurvey || entry.targetResolved),
                         onClick = {
                         fun saveExistingElementTags(el: Element, elementSnapshot: Map<String, String>) {
                             staleTagsMessage = false
                             val fresh = mapData.get(el.type, el.id)
                             if (fresh == null) {
-                                if (host is PhotoTagHost.MapSurvey) session.step = PhotoTagFlowStep.Target
+                                onTargetMissing()
                                 return
                             }
                             if (photoTagOsElementTagsStale(elementSnapshot, fresh.tags)) {
                                 session.entries[idx] = entry.copy(reviewBaseTags = fresh.tags)
                                 if (host is PhotoTagHost.Editor) {
-                                    host.onRebaseForOsUpdate(elementSnapshot, fresh.tags)
+                                    host.onRebaseForOsUpdate(fresh.tags)
                                 }
                                 staleTagsMessage = true
+                                checkStillPlace(elementSnapshot, fresh)
                                 return
                             }
                             val userRemoved = originalTags.keys.filter { it !in base }.toSet()
@@ -703,7 +756,7 @@ fun PhotoTagForm(
                                 is PhotoTagHost.MapSurvey -> {
                                     val focus = mapData.getGeometry(fresh.type, fresh.id)?.center
                                     session.submitBranch(idx, focus, ::advanceAfterBranchSave) { done ->
-                                        host.onSubmitExisting(fresh, merged, done)
+                                        host.onSubmitExisting(fresh, merged.createChanges(fresh.tags).create(), done)
                                     }
                                 }
                                 is PhotoTagHost.Editor -> {
@@ -711,7 +764,13 @@ fun PhotoTagForm(
                                     closeFlow()
                                 }
                                 is PhotoTagHost.Places -> {
-                                    host.onApplyTags(base, merged)
+                                    if (host.conflictBase(fresh.tags) != fresh.tags) {
+                                        // let the user decide in the tag editor
+                                        editTagsDraft = review.result
+                                        session.step = PhotoTagFlowStep.EditTags
+                                        return
+                                    }
+                                    host.onSubmitExisting(fresh, merged.createChanges(fresh.tags).create())
                                     closeFlow()
                                 }
                             }
@@ -729,6 +788,7 @@ fun PhotoTagForm(
                             is PhotoTagHost.MapSurvey -> {
                                 val el = resolveTarget().first
                                 if (el != null) saveExistingElementTags(el, originalTags)
+                                else if (isTargetMissing()) onTargetMissing()
                                 else {
                                     session.submitNewBranch(idx, review.result, ::advanceAfterBranchSave, host.onSubmitNew)
                                 }
@@ -740,75 +800,75 @@ fun PhotoTagForm(
             )
         }
         PhotoTagFlowStep.EditTags -> {
-            val draft = editTagsDraft ?: emptyMap()
-            val element = when (host) {
-                is PhotoTagHost.Editor -> host.element
-                is PhotoTagHost.Places -> host.element ?: Node(0, host.defaultPin ?: LatLon(0.0, 0.0), draft)
-                is PhotoTagHost.MapSurvey -> resolveTarget().first
-                    ?: Node(0, resolveTarget().second ?: host.mapCenter(), draft)
+            val idx = session.poiIndex.coerceAtLeast(0)
+            val osTags = session.entry(idx).reviewBaseTags
+            val draft = editTagsDraft ?: osTags.orEmpty()
+            // remembered so that the edits are not lost if the object is deleted in the meantime
+            val element = remember {
+                when (host) {
+                    is PhotoTagHost.Editor -> host.element
+                    is PhotoTagHost.Places -> host.element ?: Node(0, host.defaultPin ?: LatLon(0.0, 0.0), draft)
+                    is PhotoTagHost.MapSurvey -> resolveTarget().first
+                        ?: if (isTargetMissing()) null else Node(0, resolveTarget().second ?: host.mapCenter(), draft)
+                }
             }
+            if (element == null) {
+                LaunchedEffect(Unit) { onTargetMissing() }
+                return
+            }
+            // the tags the user is editing: updated when OSM has newer ones
+            val shownElement = if (element.id == 0L) element else element.copy(tags = osTags ?: element.tags)
+            val initialBaseTags = remember { (host as? PhotoTagHost.Places)?.conflictBase(shownElement.tags) ?: shownElement.tags }
             EditTagsForm(
-                originalElement = element,
+                originalElement = shownElement,
                 initialTags = draft,
+                initialBaseTags = initialBaseTags,
                 enablePhotoTagAiButton = false,
                 onConfirmed = { changes ->
-                    val merged = element.tags.toMutableMap().also { changes.applyTo(it) }
-                    val idx = session.poiIndex.coerceAtLeast(0)
-                    val snapEntry = session.entry(idx)
-                    val elementSnapshot = snapEntry.reviewBaseTags.ifEmpty { element.tags }
-                    fun goBackToReviewStale(freshTags: Map<String, String>) {
-                        staleTagsMessage = true
-                        session.entries[idx] = snapEntry.copy(reviewBaseTags = freshTags)
-                        if (host is PhotoTagHost.Editor) {
-                            host.onRebaseForOsUpdate(elementSnapshot, freshTags)
-                        } else {
-                            editTagsDraft?.let { draft ->
-                                editTagsDraft = rebasePhotoTagDraftAfterOsUpdate(elementSnapshot, freshTags, draft)
+                    if (element.id == 0L) {
+                        val result = element.tags.toMutableMap().also { changes.applyTo(it) }
+                        when (host) {
+                            is PhotoTagHost.MapSurvey ->
+                                session.submitNewBranch(idx, result, ::advanceAfterBranchSave, host.onSubmitNew)
+                            is PhotoTagHost.Places -> {
+                                host.onApplyTags(emptyMap(), result)
+                                closeFlow()
+                            }
+                            is PhotoTagHost.Editor -> {
+                                host.onApplyTags(emptyMap(), result)
+                                closeFlow()
                             }
                         }
-                        editTagsDraft = null
-                        session.step = PhotoTagFlowStep.Review
+                        return@EditTagsForm
                     }
+                    val fresh = mapData.get(element.type, element.id)
+                    if (fresh == null) {
+                        showObjectDeleted = true
+                        return@EditTagsForm
+                    }
+                    if (photoTagOsElementTagsStale(shownElement.tags, fresh.tags)) {
+                        // stay here, the tag editor merges the newer tags into the edits
+                        staleTagsMessage = true
+                        session.entries[idx] = session.entry(idx).copy(reviewBaseTags = fresh.tags)
+                        if (host is PhotoTagHost.Editor) host.onRebaseForOsUpdate(fresh.tags)
+                        checkStillPlace(shownElement.tags, fresh)
+                        return@EditTagsForm
+                    }
+                    staleTagsMessage = false
                     when (host) {
-                        is PhotoTagHost.Editor -> {
-                            val fresh = mapData.get(host.element.type, host.element.id) ?: host.element
-                            if (photoTagOsElementTagsStale(elementSnapshot, fresh.tags)) {
-                                goBackToReviewStale(fresh.tags)
-                            } else {
-                                host.onApplyTags(emptyMap(), merged)
-                                closeFlow()
+                        is PhotoTagHost.MapSurvey -> {
+                            val focus = mapData.getGeometry(fresh.type, fresh.id)?.center
+                            session.submitBranch(idx, focus, ::advanceAfterBranchSave) { done ->
+                                host.onSubmitExisting(fresh, changes, done)
                             }
                         }
                         is PhotoTagHost.Places -> {
-                            val el = host.element
-                            if (el == null) {
-                                host.onApplyTags(emptyMap(), merged)
-                                closeFlow()
-                            } else {
-                                val fresh = mapData.get(el.type, el.id) ?: el
-                                if (photoTagOsElementTagsStale(elementSnapshot, fresh.tags)) {
-                                    goBackToReviewStale(fresh.tags)
-                                } else {
-                                    host.onApplyTags(emptyMap(), merged)
-                                    closeFlow()
-                                }
-                            }
+                            host.onSubmitExisting(fresh, changes)
+                            closeFlow()
                         }
-                        is PhotoTagHost.MapSurvey -> {
-                            val el = resolveTarget().first
-                            if (el != null) {
-                                val fresh = mapData.get(el.type, el.id)
-                                if (fresh != null && photoTagOsElementTagsStale(elementSnapshot, fresh.tags)) {
-                                    goBackToReviewStale(fresh.tags)
-                                } else {
-                                    val focus = mapData.getGeometry((fresh ?: el).type, (fresh ?: el).id)?.center
-                                    session.submitBranch(idx, focus, ::advanceAfterBranchSave) { done ->
-                                        host.onSubmitExisting(fresh ?: el, merged, done)
-                                    }
-                                }
-                            } else {
-                                session.submitNewBranch(idx, merged, ::advanceAfterBranchSave, host.onSubmitNew)
-                            }
+                        is PhotoTagHost.Editor -> {
+                            host.onApplyTags(emptyMap(), fresh.tags.toMutableMap().also { changes.applyTo(it) })
+                            closeFlow()
                         }
                     }
                 },
@@ -820,6 +880,20 @@ fun PhotoTagForm(
         }
     }
 
+    if (showObjectDeleted) {
+        ToastPopup(
+            onDismissRequest = { showObjectDeleted = false },
+            text = stringResource(Res.string.poi_photo_ai_object_deleted),
+            duration = 6.seconds,
+        )
+    }
+    if (showNoPlaceAnymore) {
+        ToastPopup(
+            onDismissRequest = { showNoPlaceAnymore = false },
+            text = stringResource(Res.string.poi_photo_ai_object_no_place),
+            duration = 6.seconds,
+        )
+    }
     if (confirmDiscard) {
         ConfirmDiscardDialog(
             onDismissRequest = { confirmDiscard = false },

@@ -118,6 +118,7 @@ import de.westnordost.streetcomplete.screens.main.edithistory.EditHistoryViewMod
 import de.westnordost.streetcomplete.screens.main.edithistory.icon
 import de.westnordost.streetcomplete.screens.main.errors.LastCrashEffect
 import de.westnordost.streetcomplete.screens.main.errors.LastDownloadErrorEffect
+import de.westnordost.streetcomplete.screens.main.errors.DiscardedEditsEffect
 import de.westnordost.streetcomplete.screens.main.errors.LastUploadErrorEffect
 import de.westnordost.streetcomplete.screens.main.map.BASE_STYLE
 import de.westnordost.streetcomplete.screens.main.map.CameraInspectionEffect
@@ -731,6 +732,7 @@ fun MainScreen(
     lastUploadError?.let { error ->
         LastUploadErrorEffect(lastError = error, onReportError = ::sendErrorReport)
     }
+    DiscardedEditsEffect(viewModel.discardedEdits)
     lastCrashReport?.let { report ->
         LastCrashEffect(lastReport = report, onReport = ::sendErrorReport)
     }
@@ -1174,7 +1176,7 @@ fun MainScreen(
             feature = feature,
             position = placementPosition,
             submitPosition = { getCrosshairPosition(addPoiAnchorPadding) },
-            onAdd = { node ->
+            onAdd = { node, _ ->
                 mainBottomSheetViewModel.submitEdit(
                     addNodeEdit,
                     ElementPointGeometry(node.position),

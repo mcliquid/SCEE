@@ -2,6 +2,7 @@ package de.westnordost.streetcomplete.data.osm.edits.create
 
 import de.westnordost.streetcomplete.data.osm.edits.ElementEditAction
 import de.westnordost.streetcomplete.data.osm.edits.MapDataWithEditsSource
+import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapChanges
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapChangesBuilder
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.createChanges
 import de.westnordost.streetcomplete.data.osm.mapdata.Node
@@ -18,18 +19,21 @@ import de.westnordost.streetcomplete.util.math.VertexOfWay
  *  to the node in the meantime are kept, and concurrent changes of the same tag lead to a conflict
  *  when the edit is applied instead of being overwritten.
  *
+ *  [vertexChanges] is that diff if there is more to it than the tags, e.g. confirmed unchanged values.
+ *
  *  Returns null if nothing would change or the target does not match. */
 fun createInsertNodeAction(
     positionOnWay: PositionOnWay,
     shownVertex: Node?,
     editedTags: Map<String, String>,
+    vertexChanges: StringMapChanges? = null,
     getWayIdsForNode: (Long) -> List<Long>,
 ): ElementEditAction? = when (positionOnWay) {
     is VertexOfWay -> {
         if (shownVertex == null || shownVertex.id != positionOnWay.nodeId) {
             null
         } else {
-            val changes = editedTags.createChanges(shownVertex.tags).create()
+            val changes = vertexChanges ?: editedTags.createChanges(shownVertex.tags).create()
             if (changes.isEmpty()) null
             else CreateNodeFromVertexAction(shownVertex, changes, getWayIdsForNode(shownVertex.id))
         }

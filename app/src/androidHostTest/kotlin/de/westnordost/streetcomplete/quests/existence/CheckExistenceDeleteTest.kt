@@ -32,6 +32,7 @@ import de.westnordost.streetcomplete.testutils.way
 import de.westnordost.streetcomplete.ui.theme.AppTheme
 import de.westnordost.streetcomplete.util.countryboundaries.CountryBoundaries
 import de.westnordost.streetcomplete.util.ktx.getFeature
+import de.westnordost.streetcomplete.util.platform.PlatformToaster
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.matcher.any
@@ -71,6 +72,7 @@ class CheckExistenceDeleteTest {
         val countryBoundaries = mock<CountryBoundaries> { every { getIds(any()) } returns listOf("DE") }
         modules(module {
             single<Preferences> { preferences }
+            single<PlatformToaster> { mock() }
             single<MapDataWithEditsSource> { mock<MapDataWithEditsSource>().also {
                 every { it.getWaysForNode(any()) } returns emptyList()
             } }

@@ -7,6 +7,7 @@ import de.westnordost.streetcomplete.data.osm.mapdata.LatLon
 import de.westnordost.streetcomplete.data.overlays.Overlay
 import de.westnordost.streetcomplete.data.quest.Quest
 import de.westnordost.streetcomplete.data.quest.QuestType
+import de.westnordost.streetcomplete.data.upload.DiscardedEdits
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.maplibre.compose.camera.CameraPosition
@@ -19,6 +20,7 @@ abstract class MainViewModel : ViewModel() {
 
     abstract val lastDownloadError: StateFlow<Exception?>
     abstract val lastUploadError: StateFlow<Exception?>
+    abstract val discardedEdits: DiscardedEdits
 
     abstract suspend fun createErrorReport(error: Exception): String
 

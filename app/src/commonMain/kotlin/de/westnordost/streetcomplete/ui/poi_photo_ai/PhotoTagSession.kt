@@ -38,7 +38,8 @@ data class PhotoTagEntryPersist(
     val newPinLat: Double? = null,
     val newPinLon: Double? = null,
     val saved: Boolean = false,
-    val reviewBaseTags: Map<String, String> = emptyMap(),
+    /** OSM tags of the target the review is based on. Null if not known (yet), an existing element may have none. */
+    val reviewBaseTags: Map<String, String>? = null,
     /** User confirmed target on map survey (existing element or chosen new pin). */
     val targetResolved: Boolean = false,
 ) {

@@ -120,6 +120,7 @@ import de.westnordost.streetcomplete.data.quest.VisibleQuestsSource
 import de.westnordost.streetcomplete.data.routing.PedestrianRoutingClient
 import de.westnordost.streetcomplete.data.routing.RouteQuestService
 import de.westnordost.streetcomplete.data.traffic_signs.TrafficSignCatalogues
+import de.westnordost.streetcomplete.data.upload.DiscardedEdits
 import de.westnordost.streetcomplete.data.upload.UploadProgressSource
 import de.westnordost.streetcomplete.data.upload.Uploader
 import de.westnordost.streetcomplete.data.upload.VersionIsBannedChecker
@@ -313,7 +314,8 @@ val commonModule = module {
 
     factory { VersionIsBannedChecker(get(), "https://streetcomplete.mnalis.com/streetcomplete/banned_versions.txt", ApplicationConstants.HTTP_USER_AGENT) }
 
-    single { Uploader(get(), get(), get(), get(), get(), get(), get(named("SerializeSync")), get(), get()) }
+    single { Uploader(get(), get(), get(), get(), get(), get(), get(named("SerializeSync")), get(), get()).also { it.addListener(get<DiscardedEdits>()) } }
+    single { DiscardedEdits() }
 
     /* uploading and downloading should be serialized, i.e. may not run in parallel, to avoid
      * certain race-condition.
@@ -681,7 +683,7 @@ val commonModule = module {
     viewModel<MainViewModel> {
         MainViewModelImpl(
             get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
-            get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
         )
     }
 

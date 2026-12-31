@@ -3,6 +3,10 @@ package de.westnordost.streetcomplete.screens.main.bottom_sheet
 import android.app.Application
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -22,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.core.app.ApplicationProvider
 import com.russhwolf.settings.ObservableSettings
 import de.westnordost.osmfeatures.FeatureDictionary
@@ -32,17 +37,22 @@ import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapChanges
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapEntryAdd
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapEntryDelete
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapEntryModify
+import de.westnordost.streetcomplete.data.osm.mapdata.MutableMapDataWithGeometry
+import de.westnordost.streetcomplete.data.osm.mapdata.Way
 import de.westnordost.streetcomplete.data.osm.osmquests.OsmQuestController
 import de.westnordost.streetcomplete.data.osmnotes.edits.NotesWithEditsSource
 import de.westnordost.streetcomplete.data.preferences.OpenRouterApiKeyStore
 import de.westnordost.streetcomplete.data.preferences.Preferences
 import de.westnordost.streetcomplete.data.quest.QuestTypeRegistry
 import de.westnordost.streetcomplete.quests.air_pump.AddAirCompressor
+import de.westnordost.streetcomplete.quests.railway_crossing.AddRailwayCrossingBarrier
 import de.westnordost.streetcomplete.resources.Res
 import de.westnordost.streetcomplete.testutils.inMemoryPrefs
 import de.westnordost.streetcomplete.testutils.node
 import de.westnordost.streetcomplete.testutils.pGeom
+import de.westnordost.streetcomplete.testutils.way
 import de.westnordost.streetcomplete.util.countryboundaries.CountryBoundaries
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.matcher.any
@@ -93,7 +103,7 @@ class EditTagsFormTest {
             single<CountryBoundaries>(named("NsiRegionBoundaries")) { boundaries }
             single {
                 OsmQuestController(
-                    mock(), mapData, notes, QuestTypeRegistry({ listOf(0 to AddAirCompressor()) }),
+                    mock(), mapData, notes, QuestTypeRegistry({ listOf(0 to AddAirCompressor(), 1 to AddRailwayCrossingBarrier()) }),
                     lazyOf(boundaries), preferences.prefs as ObservableSettings
                 )
             }
@@ -371,6 +381,261 @@ class EditTagsFormTest {
         assertEquals(listOf("amenity", "check_date:compressed_air", "compressed_air", "name", "operator"), shownKeys())
         field("N").assertExists()
         field("O").assertExists()
+    }
+
+    //endregion
+
+    //region acting on an outdated state
+
+    /** Changes the text and clicks OK before the form is recomposed */
+    private fun replaceAndClickOkInSameFrame(text: String, newText: String) {
+        val setText = field(text).fetchSemanticsNode().config[SemanticsActions.SetText].action!!
+        val clickOk = ok.fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        compose.runOnUiThread { setText(AnnotatedString(newText)); clickOk() }
+        compose.waitForIdle()
+    }
+
+    @Test fun `OK does nothing if the draft just became invalid or unchanged`() {
+        compose.setContent { Editor(mapOf("name" to "A", "shop" to "tea")) }
+        for ((text, newText) in listOf("B" to "", "B" to "A", "shop" to "name", "shop" to "name ", "shop" to "", "shop" to "a b")) {
+            field("A").performTextReplacement("B")
+            replaceAndClickOkInSameFrame(text, newText)
+            assertEquals(emptyList(), confirmed, "$text -> $newText")
+            // restore for the next one
+            if (text == "B") field(newText).performTextReplacement("A")
+            else { keyField(1).performTextReplacement("shop"); field("B").performTextReplacement("A") }
+        }
+        field("A").performTextReplacement("B")
+        ok.performClick()
+        assertEquals(StringMapChanges(setOf(StringMapEntryModify("name", "A", "B"))), confirmed.single())
+    }
+
+    private fun quest(name: String = "AddAirCompressor") = compose.onNodeWithContentDescription(name)
+    private fun waitForQuests(name: String = "AddAirCompressor") {
+        compose.waitUntilAtLeastOneExists(hasContentDescription(name), 10_000)
+        Thread.sleep(1000) // also wait for the delayed update
+        compose.waitForIdle()
+    }
+
+    @Test fun `quest that does not apply anymore cannot be opened before it disappears`() {
+        compose.setContent { Editor(mapOf("amenity" to "fuel", "name" to "N")) }
+        waitForQuests()
+        field("fuel").performTextReplacement("cafe")
+        quest().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Yes").assertDoesNotExist()
+        assertEquals(listOf("amenity=cafe", "name=N"), shownRows())
+    }
+
+    @Test fun `resolving a key conflict does not make an outdated quest available`() {
+        compose.setContent { Editor(mapOf("amenity" to "fuel", "name" to "N", "zz" to "1")) }
+        waitForQuests()
+        field("zz").performTextReplacement("amenity")
+        field("fuel").performTextReplacement("cafe")
+        Thread.sleep(1000)
+        compose.waitForIdle()
+        keyField(2).performTextReplacement("operator")
+        quest().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Yes").assertDoesNotExist()
+    }
+
+    @Test fun `quest depending on surrounding data is checked again before it is opened`() {
+        val surroundings = mutableListOf<Way>()
+        every { mapData.getMapDataWithGeometry(any()) } calls {
+            MutableMapDataWithGeometry().apply { surroundings.forEach { put(it, null) } }
+        }
+        compose.setContent { Editor(mapOf("name" to "N", "railway" to "level_crossing")) }
+        waitForQuests("AddRailwayCrossingBarrier")
+        val form = hasText("What barriers are used", substring = true)
+
+        surroundings += way(1, listOf(1, 2), mapOf("railway" to "tram"))
+        field("N").performTextReplacement("M")
+        quest("AddRailwayCrossingBarrier").performClick()
+        Thread.sleep(300)
+        compose.waitForIdle()
+        compose.onNode(form).assertDoesNotExist()
+
+        surroundings.clear()
+        field("M").performTextReplacement("O")
+        quest("AddRailwayCrossingBarrier").performClick()
+        compose.waitUntilAtLeastOneExists(form, 5_000)
+    }
+
+    @Test fun `quest that is not in the updated quests is checked again`() {
+        val surroundings = mutableListOf<Way>()
+        every { mapData.getMapDataWithGeometry(any()) } calls {
+            MutableMapDataWithGeometry().apply { surroundings.forEach { put(it, null) } }
+        }
+        compose.setContent { Editor(mapOf("name" to "N", "railway" to "level_crossing")) }
+        waitForQuests("AddRailwayCrossingBarrier")
+        surroundings += way(1, listOf(1, 2), mapOf("railway" to "tram"))
+        field("N").performTextReplacement("M")
+        compose.waitForIdle()
+        // quests are updated in the background, but the old ones are still shown
+        compose.mainClock.autoAdvance = false
+        Thread.sleep(2000)
+        val clickQuest = compose.onNode(hasClickAction() and hasContentDescription("AddRailwayCrossingBarrier"))
+            .fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        compose.runOnUiThread { clickQuest() }
+        compose.mainClock.autoAdvance = true
+        Thread.sleep(300)
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("AddRailwayCrossingBarrier").assertDoesNotExist()
+        compose.onNode(hasText("What barriers are used", substring = true)).assertDoesNotExist()
+    }
+
+    @Test fun `wiki button opens the tag of the focused row`() {
+        val opened = mutableListOf<String>()
+        val uriHandler = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
+        fun openedWiki(): String? {
+            opened.clear()
+            compose.onNodeWithContentDescription("Open OSM wiki for this tag").performClick()
+            compose.waitForIdle()
+            return opened.singleOrNull()?.substringAfterLast("/")
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalUriHandler provides uriHandler) {
+                Editor(mapOf("aa" to "1", "amenity" to "fuel", "name" to "N"))
+            }
+        }
+        waitForQuests()
+        field("name").performClick()
+        val name = openedWiki()!!
+        field("name").performTextReplacement("operator")
+        val operator = openedWiki()
+        assertEquals(name.replace("name", "operator"), operator)
+        field("N").performClick()
+        field("N").performTextReplacement("Shell")
+        assertEquals(operator, openedWiki())
+        repeat(2) { delete(0) }
+        assertEquals(listOf("amenity=fuel", "operator=Shell"), shownRows())
+        assertEquals(operator, openedWiki())
+
+        // known values have their own page
+        field("fuel").performClick()
+        assertEquals("Tag:amenity%3Dfuel", openedWiki())
+        field("fuel").performTextReplacement("cafe")
+        assertEquals("Tag:amenity%3Dcafe", openedWiki())
+        field("cafe").performTextReplacement("")
+        assertEquals("Key:amenity", openedWiki())
+        field("").performTextReplacement("fuel")
+        assertEquals("Tag:amenity%3Dfuel", openedWiki())
+
+        field("operator").performClick()
+        repeat(2) { delete(1) }
+        assertEquals(listOf("amenity=fuel"), shownRows())
+        assertEquals(null, openedWiki())
+
+        field("amenity").performClick()
+        quest().performClick()
+        compose.onNodeWithText("Yes").performClick()
+        compose.waitForIdle()
+        assertEquals(null, openedWiki())
+    }
+
+    //endregion
+
+    //region changes made in OSM while editing
+
+    @Test fun `confirming the current value in a quest protects it until upload`() {
+        compose.setContent { Editor(mapOf("amenity" to "fuel", "compressed_air" to "yes", "check_date:compressed_air" to "2005-01-01")) }
+        waitForQuests()
+        quest().performClick()
+        compose.onNodeWithText("Yes").performClick()
+        compose.waitForIdle()
+        ok.performClick()
+        val changes = confirmed.single()
+        assertEquals(setOf("compressed_air", "check_date:compressed_air"), changes.changes.map { it.key }.toSet())
+        val current = mapOf("amenity" to "fuel", "compressed_air" to "no", "check_date:compressed_air" to "2005-01-01")
+        assertEquals(true, changes.hasConflictsTo(current))
+    }
+
+    @Test fun `restored draft does not revert newer changes`() {
+        val tester = StateRestorationTester(compose)
+        var osTags = mapOf("amenity" to "cafe", "name" to "Old", "note" to "x", "phone" to "1")
+        tester.setContent { Editor(osTags) }
+        field("1").performTextReplacement("2")
+
+        osTags = mapOf("amenity" to "cafe", "name" to "New", "phone" to "1", "wheelchair" to "yes")
+        tester.emulateSavedInstanceStateRestore()
+        assertEquals(listOf("amenity=cafe", "name=New", "phone=2", "wheelchair=yes"), shownRows())
+        compose.onNodeWithText("Your edits have been kept", substring = true).assertExists()
+        ok.performClick()
+        val changes = confirmed.single()
+        assertEquals(StringMapChanges(setOf(StringMapEntryModify("phone", "1", "2"))), changes)
+        // still protected until upload
+        assertEquals(true, changes.hasConflictsTo(osTags + ("phone" to "3")))
+    }
+
+    @Test fun `restored draft asks what to do with tags also changed by someone else`() {
+        val tester = StateRestorationTester(compose)
+        var osTags = mapOf("amenity" to "cafe", "name" to "Old", "phone" to "1")
+        tester.setContent { Editor(osTags) }
+        field("1").performTextReplacement("2")
+        field("Old").performTextReplacement("Mine")
+
+        osTags = mapOf("amenity" to "cafe", "name" to "Theirs")
+        tester.emulateSavedInstanceStateRestore()
+        assertEquals(listOf("amenity=cafe", "name=Mine", "phone=2"), shownRows())
+        assertEquals(listOf("name", "phone"), shownErrors())
+        compose.onNodeWithText("“name” is “Theirs” in OSM").assertExists()
+        compose.onNodeWithText("“phone” is not set in OSM").assertExists()
+        compose.onNodeWithText("You have “Mine”").assertExists()
+        compose.onNodeWithText("You have “2”").assertExists()
+        ok.assertDoesNotExist()
+
+        // not decided on by restoring again
+        tester.emulateSavedInstanceStateRestore()
+        ok.assertDoesNotExist()
+        compose.onAllNodes(hasText("Use current data"))[0].performClick()
+        ok.assertDoesNotExist()
+        compose.onNodeWithText("Keep my edit").performClick()
+        assertEquals(listOf("amenity=cafe", "name=Theirs", "phone=2"), shownRows())
+        assertEquals(emptyList(), shownErrors())
+        ok.performClick()
+        assertEquals(StringMapChanges(setOf(StringMapEntryAdd("phone", "2"))), confirmed.single())
+    }
+
+    @Test fun `current data cannot replace several rows with the same key`() {
+        val tester = StateRestorationTester(compose)
+        var osTags = mapOf("name" to "A", "phone" to "1")
+        tester.setContent { Editor(osTags) }
+        field("A").performTextReplacement("mine")
+        field("1").performTextReplacement("2")
+        field("phone").performTextReplacement("name")
+
+        osTags = mapOf("name" to "B", "phone" to "1")
+        tester.emulateSavedInstanceStateRestore()
+        assertEquals(listOf("name=2", "name=mine"), shownRows().sorted())
+        compose.onNodeWithText("“name” is “B” in OSM").assertExists()
+        compose.onNodeWithText("Several rows are for “name”", substring = true).assertExists()
+        compose.onNodeWithText("Use current data").assertDoesNotExist()
+        compose.onNodeWithText("Keep my edit").assertDoesNotExist()
+
+        keyField(shownRows().indexOf("name=2")).performTextReplacement("phone")
+        compose.onNodeWithText("You have “mine”").assertExists()
+        ok.assertDoesNotExist()
+        compose.onNodeWithText("Use current data").performClick()
+        assertEquals(listOf("name=B", "phone=2"), shownRows())
+        ok.performClick()
+        assertEquals(StringMapChanges(setOf(StringMapEntryModify("phone", "1", "2"))), confirmed.single())
+    }
+
+    @Test fun `malformed tags do not block other edits and are not cleaned up`() {
+        compose.setContent { Editor(mapOf("name" to " A ", "name " to "B", "my key" to "C", "phone" to "1")) }
+        assertEquals(emptyList(), shownErrors())
+        ok.assertDoesNotExist()
+        field("1").performTextReplacement("2")
+        ok.performClick()
+        assertEquals(StringMapChanges(setOf(StringMapEntryModify("phone", "1", "2"))), confirmed.single())
+
+        // editing their value is not blocked either, but a new key like that is
+        field("C").performTextReplacement("D")
+        ok.performClick()
+        assertEquals(setOf(StringMapEntryModify("phone", "1", "2"), StringMapEntryModify("my key", "C", "D")), confirmed.last().changes.toSet())
+        field("phone").performTextReplacement("my phone")
+        ok.assertDoesNotExist()
     }
 
     //endregion

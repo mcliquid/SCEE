@@ -15,7 +15,6 @@ import de.westnordost.streetcomplete.data.osm.edits.ElementEditType
 import de.westnordost.streetcomplete.data.osm.edits.MapDataWithEditsSource
 import de.westnordost.streetcomplete.data.osm.edits.addNodeEdit
 import de.westnordost.streetcomplete.data.osm.edits.create.CreateNodeAction
-import de.westnordost.streetcomplete.data.osm.edits.update_tags.createChanges
 import de.westnordost.streetcomplete.data.osm.edits.create.createInsertNodeAction
 import de.westnordost.streetcomplete.data.osm.edits.tagEdit
 import de.westnordost.streetcomplete.quests.waterway_crossing.AddWaterwayCrossing
@@ -374,7 +373,7 @@ fun MainBottomSheet(
             AddPoiForm(
                 feature = shownBottomSheet.feature,
                 position = mapPosition,
-                onAdd = { node ->
+                onAdd = { node, _ ->
                     submitEditAfterLocalSave(
                         addNodeEdit,
                         ElementPointGeometry(node.position),
@@ -405,10 +404,10 @@ fun MainBottomSheet(
                         onRetainMapPositionOnClose = onPhotoTagRetainMapPosition,
                         lastMapClick = { lastMapClick },
                         onSetMapMarkers = { mapMarkers = it },
-                        onSubmitExisting = { element, mergedTags, onBranchSaved ->
+                        onSubmitExisting = { element, changes, onBranchSaved ->
                             val action = de.westnordost.streetcomplete.data.osm.edits.update_tags.updateElementTagsActionOrNull(
                                 element,
-                                mergedTags.createChanges(element.tags).create(),
+                                changes,
                             )
                             if (action != null) {
                                 val geom = mapData.getGeometry(element.type, element.id) ?: ElementPointGeometry(mapPosition)
@@ -509,8 +508,8 @@ fun MainBottomSheet(
                     existingVertexInitialTags = shownVertex?.let {
                         getInitialTagsForExistingVertex(it.tags, feature.addTags, replaceConflicting == true)
                     },
-                    onAdd = { element ->
-                        val action = createInsertNodeAction(positionOnWay, shownVertex, element.tags) { nodeId ->
+                    onAdd = { element, changes ->
+                        val action = createInsertNodeAction(positionOnWay, shownVertex, element.tags, changes) { nodeId ->
                             mapDataSource.getWaysForNode(nodeId).map { it.id }
                         }
                         if (action != null) {

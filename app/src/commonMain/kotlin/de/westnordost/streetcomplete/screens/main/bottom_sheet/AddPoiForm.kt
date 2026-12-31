@@ -56,7 +56,8 @@ internal fun nodeFromEditorChanges(
     changes: StringMapChanges,
 ): Node {
     val tags = (existingVertex?.tags ?: presetTags).toMutableMap()
-    changes.applyTo(tags)
+    // not checking for conflicts here because the changes may already be based on newer tags
+    changes.changes.forEach { it.applyTo(tags) }
     return existingVertex?.copy(tags = tags) ?: Node(0, position, tags)
 }
 
@@ -66,12 +67,13 @@ fun AddPoiForm(
     position: LatLon,
     /** When non-null at confirm time, this position is saved; otherwise confirm is ignored. */
     submitPosition: () -> LatLon? = { position },
-    onAdd: (node: Node) -> Unit,
+    onAdd: (node: Node, changes: StringMapChanges) -> Unit,
     onDismiss: () -> Unit,
     onSetMapMarkers: (Iterable<Marker>) -> Unit,
     showPin: Boolean = true,
     /** If the feature is added to an existing vertex: that vertex as it is shown in the editor.
-     *  The node passed to [onAdd] then keeps its id and contains the existing tags plus the edits. */
+     *  The node passed to [onAdd] then keeps its id and contains the existing tags plus the edits,
+     *  the changes passed to it are only these edits. */
     existingVertex: Node? = null,
     /** Tags initially shown in the editor for [existingVertex] (existing tags + preset tags) */
     existingVertexInitialTags: Map<String, String>? = null,
@@ -138,7 +140,7 @@ fun AddPoiForm(
                     val savePosition = submitPosition() ?: return@save
                     val node = nodeFromEditorChanges(existingVertex, feature.addTags, savePosition, it)
                     val tags = node.tags
-                    onAdd(node)
+                    onAdd(node, it)
                     // existing vertex: tags contain unrelated existing tags, don't remember them for the feature
                     if (existingVertex == null && feature.addTags != tags && !node.isPlace())
                         prefs.putString(Prefs.CREATE_NODE_LAST_TAGS_FOR_FEATURE + feature.id, Json.encodeToString(tags))

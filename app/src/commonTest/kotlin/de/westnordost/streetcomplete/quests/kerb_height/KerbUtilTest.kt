@@ -174,7 +174,7 @@ class KerbUtilTest {
         val kerb = node(id = 2, tags = mapOf("barrier" to "kerb"))
         val mapData = TestMapDataWithGeometry(listOf(
             node(id = 1),
-            node(id = 2, tags = mapOf("barrier" to "kerb")),
+            kerb,
             way(1, listOf(1, 2, 3), mapOf(
                 "highway" to "footway",
                 "footway" to "crossing"

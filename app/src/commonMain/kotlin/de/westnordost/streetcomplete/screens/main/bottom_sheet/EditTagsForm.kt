@@ -50,7 +50,6 @@ import de.westnordost.osmfeatures.FeatureDictionary
 import de.westnordost.streetcomplete.Prefs
 import de.westnordost.streetcomplete.data.preferences.OpenRouterApiKeyStore
 import de.westnordost.streetcomplete.data.poi_photo_ai.photoTagAiAvailable
-import de.westnordost.streetcomplete.data.poi_photo_ai.rebasePhotoTagDraftAfterOsUpdate
 import de.westnordost.streetcomplete.ui.poi_photo_ai.PhotoTagForm
 import de.westnordost.streetcomplete.ui.poi_photo_ai.PhotoTagHost
 import de.westnordost.streetcomplete.data.meta.CountryInfo
@@ -107,8 +106,11 @@ fun EditTagsForm(
     onDismiss: () -> Unit,
     originalElement: Element = LocalElement.current!!,
     /** Tags shown initially. The result passed to [onConfirmed] is always the diff to the tags of
-     *  [originalElement], so tags that are neither shown nor edited are never touched. */
+     *  [originalElement] (or to newer ones, if Photo AI found any), so tags that are neither shown
+     *  nor edited are never touched. */
     initialTags: Map<String, String> = originalElement.tags,
+    /** The OSM tags [initialTags] are based on, if these are older than the tags of [originalElement] */
+    initialBaseTags: Map<String, String> = originalElement.tags,
     enablePhotoTagAiButton: Boolean = true,
 ) {
     val mapDataSource: MapDataWithEditsSource = koinInject()
@@ -116,16 +118,26 @@ fun EditTagsForm(
     val prefs: Preferences = koinInject()
     val osmQuestController: OsmQuestController = koinInject()
     val openRouterApiKeyStore: OpenRouterApiKeyStore = koinInject()
-    val geometry = mapDataSource.getGeometry(originalElement.type, originalElement.id) ?: ElementPointGeometry((originalElement as Node).position)
-    val countryInfo = rememberCountryInfo(geometry.center)
-    val draft = rememberSaveable(originalElement.type, originalElement.id, saver = TagEditorDraft.saver) { TagEditorDraft(initialTags) }
+    // the element may be deleted while it is edited, then its geometry is not available anymore
+    val lastGeometry = remember(originalElement.type, originalElement.id) { arrayOfNulls<ElementGeometry>(1) }
+    val geometry = mapDataSource.getGeometry(originalElement.type, originalElement.id)
+        ?: lastGeometry[0]
+        ?: (originalElement as? Node)?.let { ElementPointGeometry(it.position) }
+    lastGeometry[0] = geometry
+    val countryInfo = geometry?.let { rememberCountryInfo(it.center) }
+    val draft = rememberSaveable(originalElement.type, originalElement.id, saver = TagEditorDraft.saver) { TagEditorDraft(initialTags, initialBaseTags) }
+    // the element may be newer than the one the draft was based on, especially if the draft was restored
+    remember(draft, originalElement.tags) {
+        if (originalElement.id == 0L) draft.base = originalElement.tags else draft.rebase(originalElement.tags)
+    }
     val tags = remember(draft.rows) { draft.tags }
     val questElement = remember(tags) { tags?.let { originalElement.copy(tags = it, timestampEdited = nowAsEpochMilliseconds()) } }
     val conflictingIds = remember(draft.rows) { draft.conflictingIds }
+    val osConflicts = draft.osConflicts
     var confirmDiscard by remember { mutableStateOf(false) }
     var showPhotoTagWizard by remember { mutableStateOf(false) }
     var photoFlowOpenedAt by remember { mutableLongStateOf(0L) }
-    val showPhotoTagAiAction = enablePhotoTagAiButton && photoTagAiAvailable(prefs, openRouterApiKeyStore)
+    val showPhotoTagAiAction = enablePhotoTagAiButton && geometry != null && photoTagAiAvailable(prefs, openRouterApiKeyStore)
     var shownQuest by remember { mutableStateOf<OsmQuest?>(null) }
     var focusedRowId by rememberSaveable(originalElement.type.name, originalElement.id) { mutableStateOf<Int?>(null) }
     val wikiActionDescription = stringResource(Res.string.tag_editor_open_osm_wiki)
@@ -148,7 +160,7 @@ fun EditTagsForm(
     val lastFeature = remember { featureDictionary.byTags(tags ?: initialTags).isSuggestion(false).find().firstOrNull() }
     val keySuggestions = remember { getKeySuggestions(lastFeature?.id, tags ?: initialTags, prefs).toList() }
 
-    if (showPhotoTagWizard && tags != null) {
+    if (showPhotoTagWizard && tags != null && countryInfo != null) {
         PhotoTagForm(
             host = PhotoTagHost.Editor(
                 element = originalElement,
@@ -158,9 +170,7 @@ fun EditTagsForm(
                     photoFlowOpenedAt = kotlin.time.Clock.System.now().toEpochMilliseconds()
                     showPhotoTagWizard = false
                 },
-                onRebaseForOsUpdate = { snapshot, fresh ->
-                    draft.accept(emptyMap(), rebasePhotoTagDraftAfterOsUpdate(snapshot, fresh, tags))
-                },
+                onRebaseForOsUpdate = { draft.rebase(it) },
             ),
             countryInfo = countryInfo,
             onDismiss = {
@@ -180,19 +190,35 @@ fun EditTagsForm(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) { // lazy column has infinite height, so we need a normal column
                     val scope = rememberCoroutineScope { Dispatchers.IO }
                     var questsJob by remember { mutableStateOf<Job?>(null) }
-                    var quests by remember { mutableStateOf<List<OsmQuest>>(emptyList()) }
-                    LaunchedEffect(Unit) { questElement?.let { quests = osmQuestController.createNonPoiQuestsForElement(it, geometry) } }
+                    // together with the tags they were created for
+                    var quests by remember { mutableStateOf<Pair<Map<String, String>?, List<OsmQuest>>>(null to emptyList()) }
+                    LaunchedEffect(Unit) { if (geometry != null) questElement?.let { quests = it.tags to osmQuestController.createNonPoiQuestsForElement(it, geometry) } }
                     LaunchedEffect(tags) {
                         questsJob?.cancel()
-                        if (tags != null) questsJob = scope.launch {
+                        if (tags != null && geometry != null) questsJob = scope.launch {
                             delay(500.milliseconds)
-                            quests = osmQuestController.createNonPoiQuestsForElement(originalElement.copy(tags = tags, timestampEdited = nowAsEpochMilliseconds()), geometry)
+                            quests = tags to osmQuestController.createNonPoiQuestsForElement(originalElement.copy(tags = tags, timestampEdited = nowAsEpochMilliseconds()), geometry)
+                        }
+                    }
+
+                    fun openQuest(quest: OsmQuest) {
+                        if (geometry == null || draft.conflictingIds.isNotEmpty()) return
+                        val currentTags = draft.tags ?: return
+                        val element = originalElement.copy(tags = currentTags, timestampEdited = nowAsEpochMilliseconds())
+                        // quests are only updated with a delay after an edit
+                        when (if (currentTags == quests.first && quest in quests.second) true else quest.type.isApplicableTo(element)) {
+                            true -> shownQuest = quest
+                            false -> {}
+                            null -> scope.launch { // depends on surrounding map data
+                                val isApplicable = osmQuestController.createQuestsForElement(element, geometry, listOf(quest.type)).isNotEmpty()
+                                if (isApplicable && shownQuest == null && draft.tags == currentTags) shownQuest = quest
+                            }
                         }
                     }
                     FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically) {
-                        quests.forEach {
+                        quests.second.forEach {
                             IconButton(
-                                onClick = { if (draft.conflictingIds.isEmpty()) shownQuest = it },
+                                onClick = { openQuest(it) },
                                 modifier = Modifier.size(56.dp),
                                 enabled = conflictingIds.isEmpty(),
                             ) {
@@ -202,6 +228,31 @@ fun EditTagsForm(
                                     alpha = if (conflictingIds.isEmpty()) 1f else ContentAlpha.disabled,
                                 )
                             }
+                        }
+                    }
+                    if (geometry == null) {
+                        Text(stringResource(Res.string.poi_photo_ai_object_deleted), Modifier.fillMaxWidth(), color = MaterialTheme.colors.error)
+                    }
+                    if (draft.isRebased || osConflicts.isNotEmpty()) {
+                        Text(stringResource(Res.string.tag_editor_newer_data), Modifier.fillMaxWidth(), color = MaterialTheme.colors.error)
+                    }
+                    osConflicts.forEach { (key, value) ->
+                        Text(
+                            text = if (value != null) stringResource(Res.string.tag_editor_newer_value, key, value)
+                                else stringResource(Res.string.tag_editor_newer_value_deleted, key),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        val own = draft.valueOf(key)
+                        if (draft.isAmbiguous(key)) {
+                            Text(stringResource(Res.string.tag_editor_newer_value_ambiguous, key), Modifier.fillMaxWidth(), color = MaterialTheme.colors.error)
+                        } else Text(
+                            text = if (own != null) stringResource(Res.string.tag_editor_newer_value_own, own)
+                                else stringResource(Res.string.tag_editor_newer_value_own_deleted),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (!draft.isAmbiguous(key)) FlowRow(Modifier.fillMaxWidth()) {
+                            TextButton({ draft.keepOwn(key) }) { Text(stringResource(Res.string.tag_editor_newer_value_keep_own)) }
+                            TextButton({ draft.useCurrent(key) }) { Text(stringResource(Res.string.tag_editor_newer_value_use_current)) }
                         }
                     }
                     draft.rows.forEach { row -> key(row.id) {
@@ -243,7 +294,7 @@ fun EditTagsForm(
                                 },
                                 modifier = Modifier.fillMaxWidth(0.4f).then(trackFocus).focusRequester(keyFocusRequester),
                                 suggestions = keySuggestions,
-                                isError = row.id in conflictingIds,
+                                isError = row.id in conflictingIds || draft.keyOf(row) in osConflicts,
                                 startExpanded = true,
                                 onSelectedSuggestion = { valueFocusRequester.requestFocus() },
                                 keyboardActions = KeyboardActions(onDone = { valueFocusRequester.requestFocus() }),
@@ -366,13 +417,17 @@ fun EditTagsForm(
             }
         },
         fab = {
-            val canConfirm = conflictingIds.isEmpty() && tags != null && tagsChangedAndOk(originalElement, tags, mapDataSource)
+            fun canConfirm() = geometry != null && draft.conflictingIds.isEmpty() && draft.osConflicts.isEmpty()
+                && draft.tags?.let { tagsChangedAndOk(originalElement.copy(tags = draft.base.orEmpty()), it, mapDataSource) } == true
+            val canConfirm = canConfirm()
             FloatingOkButton(
                 visible = canConfirm,
                 enabled = canConfirm, // button is still clickable while fading out
                 onClick = {
-                    val changes = draft.confirm(originalElement.tags) ?: return@FloatingOkButton
-                    val newTags = normalizeEditedTags(draft.tags.orEmpty())
+                    // the draft may have changed since the button was last drawn
+                    if (!canConfirm()) return@FloatingOkButton
+                    val changes = draft.confirm(draft.base.orEmpty()) ?: return@FloatingOkButton
+                    val newTags = normalizeEditedTags(draft.tags.orEmpty(), draft.base.orEmpty())
                     if (lastFeature != null)
                         newTags.forEach { (k, v) ->
                             // store key for feature
@@ -405,14 +460,14 @@ fun EditTagsForm(
             },
         )
     }
-    if (shownQuest != null && questElement != null) {
+    if (shownQuest != null && questElement != null && geometry != null && countryInfo != null) {
         TagEditorQuestFormContainer(
             shownQuest!!.type,
             { shownQuest = null },
             questElement,
             geometry,
             countryInfo
-        ) { draft.accept(emptyMap(), it) }
+        ) { draft.acceptQuestAnswer(questElement.tags, it) }
     }
 }
 
@@ -424,7 +479,8 @@ fun <T> TagEditorQuestFormContainer(
     questElement: Element,
     geometry: ElementGeometry,
     countryInfo: CountryInfo,
-    onUpdateTags: (Map<String, String>) -> Unit
+    /** the changes to the tags of [questElement], including confirmations of unchanged values */
+    onAnswered: (StringMapChanges) -> Unit
 ) {
     CompositionLocalProvider(
         LocalQuestType provides questType,
@@ -436,10 +492,7 @@ fun <T> TagEditorQuestFormContainer(
                 if (action is Answer) {
                     val changesBuilder = StringMapChangesBuilder(questElement.tags)
                     questType.applyAnswerTo(action.value, changesBuilder, geometry, questElement.timestampEdited)
-                    val changes = changesBuilder.create()
-                    val tags = questElement.tags.toMutableMap()
-                    changes.applyTo(tags)
-                    onUpdateTags(tags)
+                    onAnswered(changesBuilder.create())
                     onDismiss()
                 } else if (action == Action.Dismiss) {
                     onDismiss()
@@ -470,33 +523,33 @@ internal fun osmWikiUrl(
 // MediaWiki titles use '_' for spaces; URLEncoder encodes a literal '+' as %2B
 private fun encodeWikiTitle(title: String): String = URLEncoder.encode(title, "UTF-8").replace("+", "_")
 
-/** Tags as confirmed in the tag editor: blank rows dropped, keys and values trimmed */
-internal fun normalizeEditedTags(editedTags: Map<String, String>): Map<String, String> =
+/** Tags as confirmed in the tag editor: blank rows dropped, keys and values trimmed. Those that are
+ *  exactly like this in [originalTags] were not typed by the user and stay as they are. */
+internal fun normalizeEditedTags(editedTags: Map<String, String>, originalTags: Map<String, String>): Map<String, String> =
     editedTags.mapNotNull { (k, v) ->
-        if (k.isBlank() && v.isBlank()) null else k.trim() to v.trim()
+        when {
+            k.isNotEmpty() && originalTags[k] == v -> k to v
+            k.isBlank() && v.isBlank() -> null
+            else -> (if (k in originalTags) k else k.trim()) to v.trim()
+        }
     }.toMap()
 
-/** The diff the tag editor reports on confirmation: edited tags compared to [originalTags] */
-internal fun editedTagsToChanges(
-    editedTags: Map<String, String>,
-    originalTags: Map<String, String>,
-): StringMapChanges = normalizeEditedTags(editedTags).createChanges(originalTags).create()
+/** The diff the tag editor reports on confirmation: edited tags compared to [originalTags]. */
+internal fun editedTagsToChanges(editedTags: Map<String, String>, originalTags: Map<String, String>): StringMapChanges =
+    normalizeEditedTags(editedTags, originalTags).createChanges(originalTags).create()
 
-private fun tagsChangedAndOk(originalElement: Element, newTags: Map<String, String>, mapDataSource: MapDataWithEditsSource): Boolean =
-    newTags != mapOf(emptyEntry)
-        && (originalElement.id == 0L || originalElement.tags != HashMap<String, String>().apply {
-            newTags.forEach { (k, v) ->
-                if (k.isBlank() || v.isBlank()) return@forEach
-                put(k.trim(), v.trim())
-            }
-        })
-        && newTags.none {
-            (it.key.isBlank() && it.value.isNotBlank()) || (it.value.isBlank() && it.key.isNotBlank())
-        }
-        && newTags.keys.all { it.length < 255 }
-        && newTags.values.all { it.length < 255 }
+private fun tagsChangedAndOk(originalElement: Element, newTags: Map<String, String>, mapDataSource: MapDataWithEditsSource): Boolean {
+    val originalTags = originalElement.tags
+    // tags of existing elements that were not edited are not for the user to clean up
+    val edited = if (originalElement.id == 0L) newTags else newTags.filter { (k, v) -> originalTags[k] != v }
+    return newTags != mapOf(emptyEntry)
+        && (originalElement.id == 0L || originalTags != normalizeEditedTags(newTags, originalTags))
+        && edited.none { (it.key.isBlank() && it.value.isNotBlank()) || (it.value.isBlank() && it.key.isNotBlank()) }
+        && edited.keys.all { it.length < 255 }
+        && edited.values.all { it.length < 255 }
         && (newTags.isNotEmpty() || mapDataSource.getWaysForNode(originalElement.id).isNotEmpty()) // allow deleting all tags if node is part of a way
-        && newTags.keys.none { problematicKeyCharacters.containsMatchIn(it.trim()) } // trim happens on ok, so no need to fail a check. see #822 / #824
+        && edited.keys.none { it !in originalTags && problematicKeyCharacters.containsMatchIn(it.trim()) } // trim happens on ok, so no need to fail a check. see #822 / #824
+}
 
 // characters that should not be in keys, see https://taginfo.openstreetmap.org/reports/characters_in_keys
 private val problematicKeyCharacters = "[\\s=+/&<>;'\"?%#@,\\\\]".toRegex()

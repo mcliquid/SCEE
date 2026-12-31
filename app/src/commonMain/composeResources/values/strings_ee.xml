@@ -864,6 +864,19 @@
     <string name="tag_editor_last_edited">Last edited: %1$s</string>
     <string name="tag_editor_keys_not_unique">Each key can only be used once. Rename or delete the marked rows.</string>
     <string name="tag_editor_duplicate_key">Ignoring change of duplicate key "%1$s</string>
+    <string name="tag_editor_newer_data">This object may have been changed in OSM in the meantime. Your edits have been kept. Please check the tags.</string>
+    <string name="tag_editor_newer_value">“%1$s” is “%2$s” in OSM</string>
+    <string name="tag_editor_newer_value_deleted">“%1$s” is not set in OSM</string>
+    <string name="tag_editor_newer_value_ambiguous">Several rows are for “%1$s”. Rename or delete all but one of them first.</string>
+    <string name="tag_editor_newer_value_own">You have “%1$s”</string>
+    <string name="tag_editor_newer_value_own_deleted">You do not have this tag</string>
+    <string name="tag_editor_newer_value_keep_own">Keep my edit</string>
+    <string name="tag_editor_newer_value_use_current">Use current data</string>
+    <string name="poi_photo_ai_object_deleted">This object no longer exists. The tags cannot be saved to it.</string>
+    <string name="poi_photo_ai_object_no_place">This object still exists in OSM but is not tagged as a place anymore. Please check whether the tags still fit.</string>
+    <string name="quest_answer_no_change">Your answer was not saved because it does not change the current data of this object. Please check it again.</string>
+    <string name="upload_edit_discarded">One of your changes could not be applied to the current OSM data and was discarded. The object may have been changed or deleted in the meantime. Please check it again.</string>
+    <string name="upload_edits_discarded">%1$d of your changes could not be applied to the current OSM data and were discarded. The objects may have been changed or deleted in the meantime. Please check them again.</string>
     <string name="tutorial_info_fork_message"><b>SCEE</b>\n\n
 This is a modified version of StreetComplete. It is intended for experienced users with advanced knowledge about OSM. It gives you more control, but also more <i>responsibility</i>.\n
 This especially applies to the possibility of editing raw tags and deleting nodes, but also for modification of element selection for quests.

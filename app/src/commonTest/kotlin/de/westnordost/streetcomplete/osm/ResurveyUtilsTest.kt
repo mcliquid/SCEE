@@ -272,4 +272,17 @@ class ResurveyUtilsTest {
             StringMapEntryDelete("last_checked", "2000-11-03"),
         )))
     }
+
+    @Test fun `isCheckDateKey`() {
+        (LAST_CHECK_DATE_KEYS + getLastCheckDateKeys("surface") + getLastCheckDateKeys("payment:cash"))
+            .forEach { assertTrue(isCheckDateKey(it), it) }
+        listOf("surface", "payment:cash", "opening_hours:signed", "check_dates", "note:check").forEach { assertFalse(isCheckDateKey(it), it) }
+    }
+
+    @Test fun `getKeyOfLastCheckDateKey`() {
+        for (key in listOf("surface", "opening_hours:signed", "cycleway:both:surface")) {
+            getLastCheckDateKeys(key).forEach { assertEquals(key, getKeyOfLastCheckDateKey(it), it) }
+        }
+        (LAST_CHECK_DATE_KEYS + "opening_hours:signed").forEach { assertEquals(null, getKeyOfLastCheckDateKey(it), it) }
+    }
 }

@@ -22,6 +22,16 @@ val LAST_CHECK_DATE_KEYS = listOf(
     "survey_date"
 )
 
+/** Whether [key] is any of the known keys used for recording a check date, of the whole element or a tag */
+fun isCheckDateKey(key: String): Boolean =
+    key in LAST_CHECK_DATE_KEYS || getKeyOfLastCheckDateKey(key) != null
+
+/** Returns the key of the tag whose check date is recorded with [checkDateKey], i.e. the inverse of
+ *  [getLastCheckDateKeys]. Null if it is not a check date of a tag. */
+fun getKeyOfLastCheckDateKey(checkDateKey: String): String? =
+    sequenceOf(checkDateKey.substringAfter(':'), checkDateKey.substringBeforeLast(':'))
+        .find { checkDateKey in getLastCheckDateKeys(it) }
+
 /** This date as a check date string, e.g. 2024-12-06 */
 fun LocalDate.toCheckDateString(): String = this.toString()
 

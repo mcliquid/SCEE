@@ -37,6 +37,7 @@
     <string name="quest_previous_value">Bisher: %1$s</string>
     <string name="tag_editor_open_osm_wiki">OSM-Wiki zu diesem Tag öffnen</string>
     <string name="tag_editor_last_edited">Zuletzt bearbeitet: %1$s</string>
+    <string name="tag_editor_keys_not_unique">Jeder Schlüssel darf nur einmal vorkommen. Markierte Zeilen umbenennen oder löschen.</string>
     <string name="quest_monitor_net">Aktiv nach Netzwerkstandorten fragen\?</string>
     <string name="quest_settings_resurvey_all_opening_hours_title">Alle Öffnungszeiten neu ermitteln</string>
     <string name="quest_settings_osmose_level_low">Niedrig</string>

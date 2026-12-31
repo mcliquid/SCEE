@@ -6,10 +6,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
@@ -25,6 +30,7 @@ import de.westnordost.streetcomplete.data.meta.CountryInfos
 import de.westnordost.streetcomplete.data.osm.edits.MapDataWithEditsSource
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapChanges
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapEntryAdd
+import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapEntryDelete
 import de.westnordost.streetcomplete.data.osm.edits.update_tags.StringMapEntryModify
 import de.westnordost.streetcomplete.data.osm.osmquests.OsmQuestController
 import de.westnordost.streetcomplete.data.osmnotes.edits.NotesWithEditsSource
@@ -240,6 +246,131 @@ class EditTagsFormTest {
         assertEquals(emptyList(), shownErrors())
         ok.performClick()
         assertEquals(StringMapChanges(setOf(StringMapEntryAdd("name", "A"))), confirmed.single())
+    }
+
+    //endregion
+
+    //region rows with the same key
+
+    private val duplicateKeyError = "Each key can only be used once. Rename or delete the marked rows."
+    private val focused get() = compose.onNode(hasSetTextAction() and isFocused())
+    private fun delete(row: Int) = compose.onAllNodes(hasContentDescription("Delete"))[row].performClick()
+    private fun keyField(row: Int) = compose.onAllNodes(hasSetTextAction())[row * 2]
+
+    /** "key=value" of each row in the order as displayed */
+    private fun shownRows(): List<String> =
+        compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()
+            .sortedWith(compareBy({ it.positionInRoot.y }, { it.positionInRoot.x }))
+            .map { it.config[SemanticsProperties.EditableText].text }
+            .chunked(2) { (k, v) -> "$k=$v" }
+
+    @Test fun `typing a longer key past an existing key keeps the existing row`() {
+        compose.setContent { Editor(mapOf("name" to "Original", "shop" to "tea")) }
+        addRow()
+        for (i in 1.."name:en".length) {
+            val typed = "name:en".take(i)
+            focused.performTextReplacement(typed)
+            assertEquals(listOf("name=Original", "shop=tea", "$typed="), shownRows())
+            field(typed).assertExists()
+            assertEquals(if (typed == "name") listOf("name", "name") else emptyList(), shownErrors())
+        }
+        focused.assertTextContains("name:en")
+        field("").performTextReplacement("English")
+        ok.performClick()
+        assertEquals(StringMapChanges(setOf(StringMapEntryAdd("name:en", "English"))), confirmed.single())
+    }
+
+    @Test fun `renaming to an existing key blocks confirmation, rows can be edited and deleted on their own`() {
+        compose.setContent { Editor(mapOf("alt_name" to "A", "name" to "N", "shop" to "tea")) }
+        field("alt_name").performClick()
+        field("alt_name").performTextReplacement("name")
+        assertEquals(listOf("name=A", "name=N", "shop=tea"), shownRows())
+        assertEquals(listOf("name", "name"), shownErrors())
+        compose.onNodeWithText(duplicateKeyError).assertExists()
+        ok.assertDoesNotExist()
+
+        field("A").performTextReplacement("B")
+        assertEquals(listOf("name=B", "name=N", "shop=tea"), shownRows())
+        repeat(2) { delete(1) }
+        assertEquals(listOf("name=B", "shop=tea"), shownRows())
+        assertEquals(emptyList(), shownErrors())
+        compose.onNodeWithText(duplicateKeyError).assertDoesNotExist()
+        ok.performClick()
+        assertEquals(
+            StringMapChanges(setOf(StringMapEntryDelete("alt_name", "A"), StringMapEntryModify("name", "N", "B"))),
+            confirmed.single()
+        )
+    }
+
+    @Test fun `same key with same value and removed whitespace are not merged either`() {
+        compose.setContent { Editor(mapOf("name" to "A"), mapOf("name" to "A", "name " to "A", "operator" to "C")) }
+        field("name ").performTextReplacement("name")
+        assertEquals(listOf("name=A", "name=A", "operator=C"), shownRows())
+        assertEquals(listOf("name", "name"), shownErrors())
+        ok.assertDoesNotExist()
+    }
+
+    @Test fun `rows with the same key survive restoration`() {
+        val tester = StateRestorationTester(compose)
+        tester.setContent { Editor(mapOf("alt_name" to "A", "name" to "N", "shop" to "tea")) }
+        field("shop").performTextReplacement("name")
+        tester.emulateSavedInstanceStateRestore()
+        assertEquals(listOf("alt_name=A", "name=N", "name=tea"), shownRows())
+        assertEquals(listOf("name", "name"), shownErrors())
+        ok.assertDoesNotExist()
+        addRow()
+        assertEquals(listOf("alt_name=A", "name=N", "name=tea", "="), shownRows())
+    }
+
+    @Test fun `value of a row with cleared key is kept when there is or will be a blank row`() {
+        compose.setContent { Editor(mapOf("name" to "Original", "shop" to "tea")) }
+        field("name").performTextReplacement("")
+        addRow()
+        assertEquals(listOf("=Original", "shop=tea", "="), shownRows())
+        ok.assertDoesNotExist()
+        keyField(0).performTextReplacement("name")
+        keyField(0).performTextReplacement("")
+        assertEquals(listOf("=Original", "shop=tea", "="), shownRows())
+        ok.assertDoesNotExist()
+    }
+
+    @Test fun `focus stays on its row when a row above is deleted`() {
+        compose.setContent { Editor(mapOf("aa" to "1", "name" to "N", "shop" to "tea")) }
+        field("name").performClick()
+        repeat(2) { delete(0) }
+        assertEquals(listOf("name=N", "shop=tea"), shownRows())
+        focused.assertTextContains("name")
+    }
+
+    @Test fun `quests and photo recognition are disabled while keys are not unique`() {
+        preferences.putBoolean(Prefs.POI_PHOTO_AI_ENABLED, true)
+        preferences.putBoolean(Prefs.POI_PHOTO_AI_DISCLOSURE_V2_ACCEPTED, true)
+        ApplicationProvider.getApplicationContext<Application>()
+            .getSharedPreferences("openrouter_api_key", 0).edit().putString("encrypted_key", "x").commit()
+        val photo = compose.onNodeWithContentDescription("Recognize tags from photo")
+        val quest = compose.onNodeWithContentDescription("AddAirCompressor")
+        val questButton = compose.onNode(hasClickAction() and hasContentDescription("AddAirCompressor"))
+
+        compose.setContent { Editor(mapOf("amenity" to "fuel", "name" to "N", "operator" to "O")) }
+        compose.waitUntilAtLeastOneExists(hasContentDescription("AddAirCompressor"), 10_000)
+        photo.assertIsEnabled()
+        questButton.assertIsEnabled()
+
+        field("operator").performTextReplacement("name")
+        photo.assertIsNotEnabled()
+        questButton.assertIsNotEnabled()
+        quest.performClick()
+        assertEquals(listOf("amenity=fuel", "name=N", "name=O"), shownRows())
+
+        field("name").performTextReplacement("operator")
+        photo.assertIsEnabled()
+        questButton.assertIsEnabled()
+        quest.performClick()
+        compose.onNodeWithText("Yes").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("amenity", "check_date:compressed_air", "compressed_air", "name", "operator"), shownKeys())
+        field("N").assertExists()
+        field("O").assertExists()
     }
 
     //endregion

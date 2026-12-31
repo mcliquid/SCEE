@@ -862,6 +862,7 @@
     <string name="quest_previous_value">Previously: %1$s</string>
     <string name="tag_editor_open_osm_wiki">Open OSM wiki for this tag</string>
     <string name="tag_editor_last_edited">Last edited: %1$s</string>
+    <string name="tag_editor_keys_not_unique">Each key can only be used once. Rename or delete the marked rows.</string>
     <string name="tag_editor_duplicate_key">Ignoring change of duplicate key "%1$s</string>
     <string name="tutorial_info_fork_message"><b>SCEE</b>\n\n
 This is a modified version of StreetComplete. It is intended for experienced users with advanced knowledge about OSM. It gives you more control, but also more <i>responsibility</i>.\n

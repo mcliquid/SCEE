@@ -133,7 +133,7 @@ class PhotoTagSessionTest {
   @Test fun temporaryNodeAcceptsIntoEditorWithoutSaving() {
     val initial = mapOf("amenity" to "cafe")
     val draft = TagEditorDraft(initial)
-    val editor = PhotoTagHost.Editor(Node(0, LatLon(47.7, 9.1), initial), { draft.tags }, draft::accept)
+    val editor = PhotoTagHost.Editor(Node(0, LatLon(47.7, 9.1), initial), { draft.tags!! }, draft::accept)
     val result = initial + ("name" to "Test")
     var edits = 0
     editor.applyReviewedTags(result) { edits++ }

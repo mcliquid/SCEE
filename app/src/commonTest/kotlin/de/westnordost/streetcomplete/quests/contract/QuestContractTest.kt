@@ -6,6 +6,8 @@ import de.westnordost.streetcomplete.quests.seating.AddSeating
 import de.westnordost.streetcomplete.quests.seating.Seating
 import de.westnordost.streetcomplete.quests.barrier_opening.AddBarrierOpening
 import de.westnordost.streetcomplete.quests.bicycle_bypass.AddBicycleBypass
+import de.westnordost.streetcomplete.quests.fuel_type.AddFuelTypes
+import de.westnordost.streetcomplete.quests.fuel_type.FuelType
 import de.westnordost.streetcomplete.quests.surface_colour.AddCyclewaySurfaceColour
 import de.westnordost.streetcomplete.quests.surface_colour.AddRoadAttachedCyclewaySurfaceColour
 import de.westnordost.streetcomplete.osm.surface_colour.RoadCyclewaySurfaceColourAnswer
@@ -52,6 +54,13 @@ internal fun questContractFixtures(): List<QuestContract<*>> = buildList {
                 ))).any { it.id == n.id }
             },
             setOf("traffic_calming")))
+    }
+    val fuelTypes = AddFuelTypes()
+    for (answer in FuelType.entries.map { setOf(it) } + listOf(FuelType.entries.toSet())) {
+        add(QuestContract(fuelTypes, answer,
+            mapOf("amenity" to "fuel", "check_date" to "2020-01-01", "survey:date" to "2020-01-02", "lastcheck" to "2020-01-03"),
+            { fuelTypes.isApplicableTo(node(tags = it)) },
+            setOf("amenity", "check_date", "survey:date", "lastcheck")))
     }
     val barrier = AddBarrierOpening(object : ArSupportChecker { override fun invoke() = false })
     for (ar in listOf(false, true)) {

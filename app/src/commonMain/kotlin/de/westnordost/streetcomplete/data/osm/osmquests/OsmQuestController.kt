@@ -31,6 +31,7 @@ import de.westnordost.streetcomplete.data.quest.QuestType
 import de.westnordost.streetcomplete.data.quest.QuestTypeRegistry
 import de.westnordost.streetcomplete.data.preferences.Preferences
 import de.westnordost.streetcomplete.osm.surface_colour.resolveCyclewaySurfaceColourTarget
+import de.westnordost.streetcomplete.quests.fuel_type.AddFuelTypes
 import de.westnordost.streetcomplete.quests.surface_colour.AddCyclewaySurfaceColour
 import de.westnordost.streetcomplete.quests.waterway_crossing.AddWaterwayCrossing
 import de.westnordost.streetcomplete.util.Listeners
@@ -413,8 +414,11 @@ class OsmQuestController(
     ): List<OsmQuest> =
         createQuestsForElementDeferred(element, geometry, questTypes).awaitAll().filterNotNull()
 
+    /** Quests that can be answered within the tag editor */
     suspend fun createNonPoiQuestsForElement(element: Element, geometry: ElementGeometry): List<OsmQuest> {
-        val ordinary = createQuestsForElementDeferred(element, geometry, allQuestTypes.filter { it.dotColor == null }).awaitAll().filterNotNull()
+        // the tag editor only reports the final tags, so AddFuelTypes would lose its requireOriginalTags
+        val questTypes = allQuestTypes.filter { it.dotColor == null && it !is AddFuelTypes }
+        val ordinary = createQuestsForElementDeferred(element, geometry, questTypes).awaitAll().filterNotNull()
         val crossings = if (element is Way) withContext(Dispatchers.IO) {
             val data = MutableMapDataWithGeometry(mapDataSource.getMapDataWithGeometry(geometry.bounds.enlargedBy(ApplicationConstants.QUEST_FILTER_PADDING)))
             data.put(element, geometry)

@@ -118,6 +118,7 @@ fun EditTagsForm(
     val countryInfo = rememberCountryInfo(geometry.center)
     val draft = rememberSaveable(originalElement.type, originalElement.id, saver = TagEditorDraft.saver) { TagEditorDraft(initialTags) }
     val questElement = remember(draft.tags) { originalElement.copy(tags = draft.tags, timestampEdited = nowAsEpochMilliseconds()) }
+    val ambiguousKeys = remember(draft.tags) { getAmbiguousKeys(draft.tags) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var showPhotoTagWizard by remember { mutableStateOf(false) }
     var photoFlowOpenedAt by remember { mutableLongStateOf(0L) }
@@ -157,7 +158,7 @@ fun EditTagsForm(
                     showPhotoTagWizard = false
                 },
                 onRebaseForOsUpdate = { snapshot, fresh ->
-                    draft.tags = rebasePhotoTagDraftAfterOsUpdate(snapshot, fresh, draft.tags)
+                    draft.accept(emptyMap(), rebasePhotoTagDraftAfterOsUpdate(snapshot, fresh, draft.tags))
                 },
             ),
             countryInfo = countryInfo,
@@ -245,6 +246,7 @@ fun EditTagsForm(
                                 },
                                 modifier = Modifier.fillMaxWidth(0.4f).then(trackFocus).focusRequester(keyFocusRequester),
                                 suggestions = keySuggestions,
+                                isError = k in ambiguousKeys,
                                 startExpanded = true,
                                 onSelectedSuggestion = { valueFocusRequester.requestFocus() },
                                 keyboardActions = KeyboardActions(onDone = { valueFocusRequester.requestFocus() }),
@@ -363,7 +365,8 @@ fun EditTagsForm(
         },
         fab = {
             FloatingOkButton(
-                visible = tagsChangedAndOk(originalElement, draft.tags, mapDataSource),
+                visible = ambiguousKeys.isEmpty() && tagsChangedAndOk(originalElement, draft.tags, mapDataSource),
+                enabled = ambiguousKeys.isEmpty(), // button is still clickable while fading out
                 onClick = {
                     val newTags = normalizeEditedTags(draft.tags)
                     if (lastFeature != null)
@@ -405,7 +408,7 @@ fun EditTagsForm(
             questElement,
             geometry,
             countryInfo
-        ) { draft.tags = it }
+        ) { draft.accept(emptyMap(), it) }
     }
 }
 
@@ -468,6 +471,10 @@ internal fun normalizeEditedTags(editedTags: Map<String, String>): Map<String, S
     editedTags.mapNotNull { (k, v) ->
         if (k.isBlank() && v.isBlank()) null else k.trim() to v.trim()
     }.toMap()
+
+/** Keys as entered that are the same key once trimmed: only one of their values would be saved */
+private fun getAmbiguousKeys(editedTags: Map<String, String>): Set<String> =
+    editedTags.keys.filter { it.isNotBlank() }.groupBy { it.trim() }.values.filter { it.size > 1 }.flatten().toSet()
 
 /** The diff the tag editor reports on confirmation: edited tags compared to [originalTags] */
 internal fun editedTagsToChanges(

@@ -17,7 +17,6 @@ import de.westnordost.streetcomplete.data.osm.mapdata.MapDataWithGeometry
 import de.westnordost.streetcomplete.data.osm.mapdata.MutableMapDataWithGeometry
 import de.westnordost.streetcomplete.data.osm.mapdata.MutableMapData
 import de.westnordost.streetcomplete.data.osm.mapdata.MapData
-import de.westnordost.streetcomplete.data.osm.mapdata.MapDataAreasSource
 import de.westnordost.streetcomplete.data.osm.mapdata.key
 import de.westnordost.streetcomplete.data.osm.mapdata.Way
 import de.westnordost.streetcomplete.data.osm.edits.waterway_crossing.*
@@ -33,6 +32,7 @@ import de.westnordost.streetcomplete.data.preferences.Preferences
 import de.westnordost.streetcomplete.osm.surface_colour.resolveCyclewaySurfaceColourTarget
 import de.westnordost.streetcomplete.quests.fuel_type.AddFuelTypes
 import de.westnordost.streetcomplete.quests.surface_colour.AddCyclewaySurfaceColour
+import de.westnordost.streetcomplete.quests.traffic_sign.AddTrafficSignType
 import de.westnordost.streetcomplete.quests.waterway_crossing.AddWaterwayCrossing
 import de.westnordost.streetcomplete.util.Listeners
 import de.westnordost.streetcomplete.util.countryboundaries.CountryBoundaries
@@ -414,21 +414,12 @@ class OsmQuestController(
     ): List<OsmQuest> =
         createQuestsForElementDeferred(element, geometry, questTypes).awaitAll().filterNotNull()
 
-    /** Quests that can be answered within the tag editor */
+    /** Quests that can be answered within the tag editor. Never contains AddWaterwayCrossing (see
+     *  [createQuestsForElementDeferred]): its answer is a geometry edit, not a tag change */
     suspend fun createNonPoiQuestsForElement(element: Element, geometry: ElementGeometry): List<OsmQuest> {
-        // the tag editor only reports the final tags, so AddFuelTypes would lose its requireOriginalTags
-        val questTypes = allQuestTypes.filter { it.dotColor == null && it !is AddFuelTypes }
-        val ordinary = createQuestsForElementDeferred(element, geometry, questTypes).awaitAll().filterNotNull()
-        val crossings = if (element is Way) withContext(Dispatchers.IO) {
-            val data = MutableMapDataWithGeometry(mapDataSource.getMapDataWithGeometry(geometry.bounds.enlargedBy(ApplicationConstants.QUEST_FILTER_PADDING)))
-            data.put(element, geometry)
-            allQuestTypes.filterIsInstance<AddWaterwayCrossing>().flatMap { type ->
-                crossingCandidates(type, data, null).filter { it.road.id == element.id }.map {
-                    OsmQuest(type, element.type, element.id, ElementPointGeometry(it.position))
-                }
-            }
-        } else emptyList()
-        return ordinary + crossings
+        // the tag editor only reports the final tags, so these would lose their requireOriginalTags
+        val questTypes = allQuestTypes.filter { it.dotColor == null && it !is AddFuelTypes && it !is AddTrafficSignType }
+        return createQuestsForElement(element, geometry, questTypes)
     }
 
     private fun getObsoleteQuestKeys(
@@ -702,51 +693,18 @@ class OsmQuestController(
     }
 
     private fun crossingCandidates(type: AddWaterwayCrossing, original: MapDataWithGeometry,
-        bbox: BoundingBox?): List<AddWaterwayCrossing.Candidate> {
+        bbox: BoundingBox): List<AddWaterwayCrossing.Candidate> {
         val roads = original.ways.filter { type.isApplicableTo(it) == null }
         // Detection uses nodes, ways and relations, never the materialized geometry maps.
         val data = MutableMapData(original)
         val loadStart = Perf.mark()
-        if (bbox != null) {
-            // Download / bbox refresh: one query of the quest area + 500 m. Per-road geometry+500 m
-            // balloons far outside the download for long ways and double-loads after refreshCrossingQuests.
-            val needed = bbox.enlargedBy(500.0)
-            val covered = original.boundingBox?.let { needed.isCompletelyInside(it) } == true
-                && !needed.crosses180thMeridian && original.boundingBox?.crosses180thMeridian != true
-            if (!covered) {
-                data.addAll(mapDataSource.getMapDataWithGeometry(needed))
-            }
-        } else {
-            val areas = roads.mapNotNull { road ->
-                val positions = road.nodeIds.mapNotNull { original.getNode(it)?.position }
-                if (positions.size == road.nodeIds.size && positions.isNotEmpty())
-                    positions.enclosingBoundingBox().enlargedBy(500.0) else null
-            }
-            val bulkSource = mapDataSource as? MapDataAreasSource
-            if (bulkSource != null) {
-                val queriedBounds = HashMap<BoundingBox, Long>()
-                // Exact union selection happens at the source, before way/relation closure and edits.
-                // Nothing is shared with another run or revision. Large anchors stay individual reads.
-                for (group in crossingAreaGroups(areas)) {
-                    val revision = crossingDataRevision.value
-                    val pending = group.distinct().filter { queriedBounds[it] != revision }
-                    if (pending.isEmpty()) continue
-                    val area = bulkSource.getMapDataForAreas(pending)
-                    data.addAll(area)
-                    if (crossingDataRevision.value == revision) pending.forEach { queriedBounds[it] = revision }
-                }
-            } else {
-                // Sources without bulk-read support keep the original exact-query behavior.
-                val queriedBounds = HashMap<BoundingBox, Long>()
-                for (bounds in areas) {
-                    val revision = crossingDataRevision.value
-                    if (queriedBounds[bounds] != revision) {
-                        val area = mapDataSource.getMapDataWithGeometry(bounds)
-                        data.addAll(area)
-                        if (crossingDataRevision.value == revision) queriedBounds[bounds] = revision
-                    }
-                }
-            }
+        // Download / bbox refresh: one query of the quest area + 500 m. Per-road geometry+500 m
+        // balloons far outside the download for long ways and double-loads after refreshCrossingQuests.
+        val needed = bbox.enlargedBy(500.0)
+        val covered = original.boundingBox?.let { needed.isCompletelyInside(it) } == true
+            && !needed.crosses180thMeridian && original.boundingBox?.crosses180thMeridian != true
+        if (!covered) {
+            data.addAll(mapDataSource.getMapDataWithGeometry(needed))
         }
         val loadMs = Perf.ms(loadStart)
         val persisted = lock.withLock { db.getAllForElements(roads.map { it.key }) }

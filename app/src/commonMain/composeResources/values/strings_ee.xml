@@ -358,6 +358,22 @@
     <string name="quest_bicycleBypass_title">Can bicycles bypass this traffic calming feature?</string>
     <string name="quest_bicycleBypass_hint">Answer yes only if bicycles can pass beside the obstacle on the road, without riding over the traffic calming itself.</string>
 
+    <!-- fuel types quest, only asked in Germany and Austria: keep the names as they are written on the pumps there -->
+    <string name="quest_fuelTypes_title">Which fuels are available at this gas station?</string>
+    <string name="quest_fuelTypes_hint">Select all fuels that you can identify with certainty.</string>
+    <string name="quest_fuelTypes_super_95_e5">Super E5 (95)</string>
+    <string name="quest_fuelTypes_super_95_e10">Super E10 (95)</string>
+    <string name="quest_fuelTypes_super_95_unknown_ethanol">Super (95)</string>
+    <string name="quest_fuelTypes_super_95_unknown_ethanol_description">If no E5 or E10 label can be identified.</string>
+    <string name="quest_fuelTypes_super_plus_98">Super Plus (98)</string>
+    <string name="quest_fuelTypes_super_100">Super 100</string>
+    <string name="quest_fuelTypes_super_102">Super 102</string>
+    <string name="quest_fuelTypes_diesel">Diesel</string>
+    <string name="quest_fuelTypes_hgv_diesel">Truck diesel (separate high-flow pump, “Lkw-Diesel”)</string>
+    <string name="quest_fuelTypes_lpg">LPG (“Autogas”)</string>
+    <string name="quest_fuelTypes_cng">CNG, natural gas (“Erdgas”)</string>
+    <string name="quest_fuelTypes_adblue">AdBlue from a pump (not in canisters)</string>
+
     <!-- sauna availability quest -->
     <string name="quest_saunaAvailability_title">Is there a sauna here?</string>
 

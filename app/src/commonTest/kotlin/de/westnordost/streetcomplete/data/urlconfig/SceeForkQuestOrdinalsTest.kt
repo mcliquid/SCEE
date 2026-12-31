@@ -8,10 +8,12 @@ import de.westnordost.streetcomplete.data.StreetCompleteDatabaseConfigurator
 import de.westnordost.streetcomplete.data.initialize
 import de.westnordost.streetcomplete.data.meta.CountryInfo
 import de.westnordost.streetcomplete.data.meta.IncompleteCountryInfo
+import de.westnordost.streetcomplete.data.overlays.OverlayRegistry
 import de.westnordost.streetcomplete.data.quest.QuestTypeRegistry
 import de.westnordost.streetcomplete.quests.bike_parking_capacity.AddBikeParkingCargoCapacity
 import de.westnordost.streetcomplete.quests.cycleway.AddCyclewayDirection
 import de.westnordost.streetcomplete.quests.custom.CustomQuestList
+import de.westnordost.streetcomplete.quests.fuel_type.AddFuelTypes
 import de.westnordost.streetcomplete.quests.getQuestTypeList
 import de.westnordost.streetcomplete.quests.osmose.OsmoseDao
 import de.westnordost.streetcomplete.testutils.inMemoryPrefs
@@ -61,6 +63,23 @@ class SceeForkQuestOrdinalsTest {
                 ApplicationConstants.EE_QUEST_OFFSET + 214,
                 reg.getOrdinalOf(reg.first { it is AddBikeParkingCargoCapacity }),
             )
+        }
+    }
+
+    @Test fun `fuel types quest uses its own fork ordinal and survives a url config round trip`() {
+        withRegistry { reg ->
+            val fuelTypes = reg.first { it is AddFuelTypes }
+            assertEquals(ApplicationConstants.EE_QUEST_OFFSET + 218, reg.getOrdinalOf(fuelTypes))
+            assertEquals(fuelTypes, reg.getByName("AddFuelTypes"))
+
+            val cyclewayDirection = reg.first { it is AddCyclewayDirection }
+            val config = UrlConfig(
+                "Test", listOf(cyclewayDirection, fuelTypes), listOf(fuelTypes to cyclewayDirection), emptyList(), null
+            )
+            val overlays = OverlayRegistry(emptyList())
+            val parsed = parseConfigUrl(createConfigUrl(config, reg, overlays), reg, overlays)!!
+            assertEquals(setOf(cyclewayDirection, fuelTypes), parsed.questTypes.toSet())
+            assertEquals(config.questTypeOrders, parsed.questTypeOrders)
         }
     }
 

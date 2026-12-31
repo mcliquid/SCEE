@@ -130,6 +130,7 @@ import de.westnordost.streetcomplete.quests.fire_hydrant_ref.AddFireHydrantRef
 import de.westnordost.streetcomplete.quests.firewood.AddFirewood
 import de.westnordost.streetcomplete.quests.first_aid_kit.AddFirstAidKitLocation
 import de.westnordost.streetcomplete.quests.fuel_service.AddFuelSelfService
+import de.westnordost.streetcomplete.quests.fuel_type.AddFuelTypes
 import de.westnordost.streetcomplete.quests.general_access.AddGeneralAccess
 import de.westnordost.streetcomplete.quests.fee.AddGeneralFee
 import de.westnordost.streetcomplete.quests.general_ref.AddGeneralRef
@@ -540,6 +541,7 @@ fun getQuestTypeList(
     186 to AddChargingStationBicycles(),
     198 to AddChargingStationSocket(),
     88 to AddChargingStationOperator(),
+    EE_QUEST_OFFSET + 218 to AddFuelTypes(), // Germany and Austria only; disabled by default
 
     194 to AddVendingMachineType(), // May take some time to find the machine in building with multiple levels
 

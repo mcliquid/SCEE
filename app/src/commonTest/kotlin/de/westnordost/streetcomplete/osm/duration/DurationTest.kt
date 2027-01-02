@@ -11,6 +11,8 @@ class DurationTest() {
         assertEquals("12 hours", Duration(12.0, DurationUnit.HOURS).toOsmValue())
         assertEquals("1 day", Duration(1.0, DurationUnit.DAYS).toOsmValue())
         assertEquals("12 days", Duration(12.0, DurationUnit.DAYS).toOsmValue())
+        assertEquals("1 year", Duration(1.0, DurationUnit.YEARS).toOsmValue())
+        assertEquals("year", DurationUnit.YEARS.toOsmValue(usePlural = false))
 
         assertEquals("day", DurationUnit.DAYS.toOsmValue(
             usePlural = false

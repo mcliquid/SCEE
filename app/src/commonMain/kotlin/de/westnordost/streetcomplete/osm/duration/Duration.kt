@@ -13,6 +13,7 @@ data class Duration(val value: Double, val unit: DurationUnit) {
             HOURS -> if (value != 1.0) "hours" else "hour"
             DAYS -> if (value != 1.0) "days" else "day"
             MONTHS -> if (value != 1.0) "months" else "month"
+            YEARS -> if (value != 1.0) "years" else "year"
         }
 }
 
@@ -21,12 +22,25 @@ enum class DurationUnit {
     MINUTES,
     HOURS,
     DAYS,
-    MONTHS;
+    MONTHS,
+    YEARS;
 
     fun toOsmValue(usePlural: Boolean = false): String = when (this) {
         MINUTES -> if (usePlural) "minutes" else "minute"
         HOURS -> if (usePlural) "hours" else "hour"
         DAYS -> if (usePlural) "days" else "day"
         MONTHS -> if (usePlural) "months" else "month"
+        YEARS -> if (usePlural) "years" else "year"
+    }
+
+    companion object {
+        fun fromOsmValue(value: String): DurationUnit? = when (value.lowercase()) {
+            "minute", "minutes" -> MINUTES
+            "hour", "hours" -> HOURS
+            "day", "days" -> DAYS
+            "month", "months" -> MONTHS
+            "year", "years" -> YEARS
+            else -> null
+        }
     }
 }

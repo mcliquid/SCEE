@@ -1653,6 +1653,8 @@ Ansonsten kannst du auch eine andere Tastatur im App Store herunterladen. Auf An
     <string name="quest_buildingType_disused_description">leerstehendes Gebäude</string>
     <string name="unit_months">Monate</string>
     <string name="unit_month">Monat</string>
+    <string name="unit_years">Jahre</string>
+    <string name="unit_year">Jahr</string>
     <string name="quest_surface_value_metal_grid">Metallgitter</string>
     <string name="overlay_buildings_different_current_use2">Aktuelle Nutzung weicht von ursprünglicher ab</string>
     <string name="overlay_buildings_original_use">Erbaut als…</string>

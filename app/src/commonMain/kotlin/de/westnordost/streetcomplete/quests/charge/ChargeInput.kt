@@ -24,10 +24,11 @@ fun ChargeInput(
     amount: Double?,
     onAmountChange: (Double?) -> Unit,
     currencyFormatInfo: CurrencyFormatElements,
-    durationUnit: DurationUnit,
+    durationUnit: DurationUnit?,
     onDurationUnitChange: (DurationUnit) -> Unit,
     perLabel: String,
     modifier: Modifier = Modifier,
+    showTimeUnit: Boolean = true,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -66,14 +67,16 @@ fun ChargeInput(
                 color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
             )
         }
-        Text(
-            text = perLabel,
-            style = MaterialTheme.typography.body1
-        )
-        DurationUnitDropdown(
-            selectedDuration = durationUnit,
-            onSelectedDuration = onDurationUnitChange,
-            alwaysSingular = true
-        )
+        if (showTimeUnit) {
+            Text(
+                text = perLabel,
+                style = MaterialTheme.typography.body1
+            )
+            DurationUnitDropdown(
+                selectedDuration = durationUnit,
+                onSelectedDuration = onDurationUnitChange,
+                alwaysSingular = true
+            )
+        }
     }
 }

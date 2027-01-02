@@ -3,6 +3,7 @@
 ## v65.1
 
 - fix overlay selection, preset selection, marking messages as read, updating app locale (et al) didn't work (#7448)
+- fix parking charge editor: add yearly time unit, prefill from existing charge tags, avoid overwriting values the editor cannot parse
 
 ## v65.0
 

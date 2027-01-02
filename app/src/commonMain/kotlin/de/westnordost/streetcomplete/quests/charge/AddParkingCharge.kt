@@ -32,7 +32,7 @@ class AddParkingCharge : OsmFilterQuestType<ChargeAnswer>() {
 
     @Composable
     override fun Form(on: (QuestAction<ChargeAnswer>) -> Unit, element: Element, geometry: ElementGeometry, countryInfo: CountryInfo) {
-        AddChargeForm(on, countryInfo)
+        AddChargeForm(on, countryInfo, element.tags["charge"])
     }
 
     override fun applyAnswerTo(answer: ChargeAnswer, tags: Tags, geometry: ElementGeometry, timestampEdited: Long) {

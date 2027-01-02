@@ -1,6 +1,7 @@
 package de.westnordost.streetcomplete.quests.charge
 
 import de.westnordost.streetcomplete.osm.Tags
+import de.westnordost.streetcomplete.osm.charge.OsmCharge
 import de.westnordost.streetcomplete.osm.duration.DurationUnit
 import de.westnordost.streetcomplete.osm.removeCheckDatesForKey
 import de.westnordost.streetcomplete.osm.removeWithCheckDate
@@ -21,15 +22,14 @@ sealed interface ChargeAnswer {
 data class Charge(
     val amount: String,
     val currencyCode: String,
-    val timeUnit: DurationUnit
+    val timeUnit: DurationUnit? = null,
 ) : ChargeAnswer
 
 fun ChargeAnswer.applyTo(tags: Tags) {
     when (this) {
         is Charge -> {
-            val unit = timeUnit.toOsmValue(false)
-            // Format: "1.05 EUR/hour"
-            tags.updateWithCheckDate("charge", "$amount $currencyCode/$unit")
+            val chargeValue = OsmCharge(amount, currencyCode, timeUnit).toTagValue()
+            tags.updateWithCheckDate("charge", chargeValue)
             tags.updateCheckDateForKey("fee")
         }
         ChargeAnswer.NoCharge -> {

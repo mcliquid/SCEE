@@ -12,7 +12,7 @@ import org.jetbrains.compose.resources.stringResource
 /** Dropdown with which to select a duration unit */
 @Composable
 fun DurationUnitDropdown(
-    selectedDuration: DurationUnit,
+    selectedDuration: DurationUnit?,
     onSelectedDuration: (DurationUnit) -> Unit,
     modifier: Modifier = Modifier,
     alwaysSingular: Boolean = false,
@@ -31,4 +31,5 @@ private fun DurationUnit.getText(useSingular: Boolean): StringResource = when (t
     DurationUnit.HOURS -> if (useSingular) Res.string.unit_hour else Res.string.unit_hours
     DurationUnit.DAYS -> if (useSingular) Res.string.unit_day else Res.string.unit_days
     DurationUnit.MONTHS -> if (useSingular) Res.string.unit_month else Res.string.unit_months
+    DurationUnit.YEARS -> if (useSingular) Res.string.unit_year else Res.string.unit_years
 }

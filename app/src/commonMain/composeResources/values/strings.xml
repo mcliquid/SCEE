@@ -1459,6 +1459,8 @@
     <string name="unit_day">day</string>
     <string name="unit_hour">hour</string>
     <string name="unit_minute">minute</string>
+    <string name="unit_years">years</string>
+    <string name="unit_year">year</string>
     <string name="at_any_time">at any time</string>
     <string name="only_at_hours">only at following times:</string>
     <string name="except_at_hours">except at following times:</string>
